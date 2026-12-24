@@ -8,7 +8,7 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 
 ## Screens
 
-1. **Production:** Gantt chart for tomorrow, AI chat, `Update Plan` button, and a notice when new information may affect the current plan.
+1. **Production:** Gantt chart for tomorrow with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update Plan` button, and a notice when new information may affect the current plan.
 2. **Insights:** what the system learned, proposals awaiting approval, reported deviations, and the replay result.
 
 ## Three separate kinds of state

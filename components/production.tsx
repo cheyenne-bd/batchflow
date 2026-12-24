@@ -73,7 +73,7 @@ export function Production({ initial, chatReady }: { initial: State; chatReady: 
               <li key={i}>{label(p.product)} for {p.orderIds.map((id) => problemOrders.get(id)?.customer ?? "an earlier order").join(", ")}: {p.kind === "late" ? `${p.minutesLate} min late` : "not scheduled"}. {p.reason}.</li>
             ))}</ul></div>
         )}
-        <Gantt plan={plan} />
+        <Gantt key={state.planVersion} plan={plan} orders={state.orders} />
         <TaskList plan={plan} />
         <details className="tasks"><summary>Orders ({state.orders.length})</summary>
           <ul className="orders">{[...state.orders].sort((a, b) => a.due - b.due).map((o) => (
