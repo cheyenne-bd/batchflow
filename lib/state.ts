@@ -24,7 +24,7 @@ export interface State {
 /** Meaning of one message, after times have been converted to minutes. */
 export interface Extraction {
   reply: string;
-  orders: { action: "add" | "replace" | "cancel"; orderId: string | null; customer: string; customerType: CustomerType; due: number; lines: OrderLine[] }[];
+  orders: { action: "add" | "replace" | "cancel"; orderId: string | null; customer: string; customerType: CustomerType; due: number | null; lines: OrderLine[] }[];
   dayRules: Rule[];
   lastingRules: { rule: Rule; weekday: number | null }[];
   reports: { target: Target; step: Step; actualMinutes: number | null; extraMinutes: number | null }[];
@@ -103,8 +103,10 @@ export function applyExtraction(input: State, x: Extraction): Outcome {
       saved.push(`Cancelled order: ${existing!.customer}`);
       continue;
     }
+    const due = o.due ?? existing?.due;
+    if (due === undefined) { saved.push(`Not saved yet, the due time is missing: ${o.customer.slice(0, 40)}`); continue; }
     const lines = o.lines.filter((l) => Number.isInteger(l.quantity) && l.quantity > 0);
-    const order: Order = { id: existing?.id ?? newId("o"), customer: o.customer.trim().slice(0, 40) || "Customer", customerType: o.customerType, due: o.due, lines };
+    const order: Order = { id: existing?.id ?? newId("o"), customer: o.customer.trim().slice(0, 40) || "Customer", customerType: o.customerType, due, lines };
     const next = existing ? s.orders.map((k) => (k === existing ? order : k)) : [...s.orders, order];
     if (!lines.length || lines.some((l) => l.quantity > LIMITS.quantity) || next.length > LIMITS.orders || batchCount(next) > LIMITS.batches) {
       saved.push(`Not saved, the order is empty or larger than this demo supports: ${order.customer}`);

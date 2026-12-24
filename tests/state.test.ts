@@ -42,6 +42,11 @@ describe("messages", () => {
     expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change }] }).state.orders).toHaveLength(1);
     expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change, orderId: "nope" }] }).state.orders).toHaveLength(2);
   });
+  it("does not save an order without a due time", () => {
+    const out = applyExtraction(seed(), { ...empty, orders: [{ action: "add", orderId: null, customer: "Yoga place", customerType: "private", due: null, lines: [{ product: "baguettes", quantity: 40 }] }] });
+    expect(out.state.orders).toHaveLength(2);
+    expect(out.saved[0]).toContain("due time is missing");
+  });
   it("refuses orders beyond the demo limits and stays fast at the limit", () => {
     let s = seed();
     const add = (quantity: number, i = 0) => ({ action: "add" as const, orderId: null, customer: `C${i}`, customerType: "shop" as const, due: 500, lines: [{ product: "challah" as const, quantity }] });

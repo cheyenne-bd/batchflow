@@ -19,7 +19,7 @@ export const messageSchema = z.object({
     orderId: z.string().nullable(),
     customer: z.string(),
     customerType: z.enum(CUSTOMER_TYPES),
-    due: time,
+    due: time.nullable().describe("24-hour time, HH:MM. null when the message does not say"),
     lines: z.array(z.object({ product: z.enum(PRODUCTS), quantity: z.number().int() })),
   })),
   dayRules: z.array(rule),
@@ -33,7 +33,7 @@ const INSTRUCTIONS = `You read messages for BatchFlow, a bakery production plann
 Earlier messages are context only. Never extract something from them again, except to complete an answer to your own question.
 
 Where things go:
-- orders: new, changed or cancelled orders for tomorrow. For "replace" and "cancel" use an id from the order list; "replace" must contain the whole order after the change. If the due time or a quantity is missing, leave the order out and ask for it.
+- orders: new, changed or cancelled orders for tomorrow. For "replace" and "cancel" use an id from the order list; "replace" must contain the whole order after the change. If the due time or a quantity is missing, leave the order out and ask for it. Only those two can hold up an order. An hour alone is a complete time: "at 9" means 09:00. Use whatever the message calls the customer, such as "beach restaurant", as the name and never ask for a better one. It is a new order unless the message refers to an existing one or says to change it.
 - dayRules: something true for tomorrow only, such as a broken oven or a baker who comes late. Unavailable all day is 00:00 to 24:00. A late baker is unavailable from 00:00 until they arrive.
 - lastingRules: only when the message clearly says that something is always, usually or on a certain weekday the case, or states a fixed fact about the bakery.
 - reports: how long a step really took on a past or current day. Give either the total (actualMinutes) or the difference from the plan (extraMinutes, negative when faster). A report is not a lasting rule.
@@ -106,7 +106,7 @@ export async function processMessage(state: State, turns: Turn[], text: string):
   return {
     extraction: {
       ...out,
-      orders: out.orders.map((o) => ({ ...o, due: parseClock(o.due) })),
+      orders: out.orders.map((o) => ({ ...o, due: o.due?.trim() ? parseClock(o.due) : null })),
       dayRules: out.dayRules.map(toRule),
       lastingRules: out.lastingRules.map((l) => ({ rule: toRule(l.rule), weekday: l.weekday !== null && l.weekday >= 0 && l.weekday <= 6 ? l.weekday : null })),
     },
