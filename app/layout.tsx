@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <Nav />
         <main>{children}</main>
-        <footer>Planned with BatchFlow. Demo with synthetic data. Everyone who opens it shares the same bakery, so please do not enter personal details.</footer>
+        <footer>Planned with BatchFlow. Demo with synthetic data. You have your own copy of the bakery, and it starts again every day. Please do not enter personal details.</footer>
       </body>
     </html>
   );

@@ -71,11 +71,11 @@ One agent with five operations: `process_message`, `update_bakery_knowledge`, `g
 
 ## Public demo
 
-- One shared bakery for all visitors, with no accounts or private copies.
-- A `Reset demo` button restores the initial data. It also resets automatically every night.
-- Chat text is shown only in the sender's browser, because strangers share the demo. Resulting orders, knowledge and plans are shared.
-- Messages are screened with OpenAI's moderation endpoint, because their results are shared.
-- Message limit per IP address, plus a total daily spending cap. When the cap is reached, chat pauses and the rest stays viewable.
+- Each visitor gets a private copy of the sample bakery, with no accounts. A random ID in a cookie finds it. The copy is stored at the first change, deleted after about two days without changes, and at most 1,000 exist at once.
+- A `Reset demo` button restores the visitor's own copy. Every copy also starts again each night.
+- Chat text is kept only in the sender's browser. Resulting orders, knowledge and plans are stored in their copy.
+- Messages are screened with OpenAI's moderation endpoint, because anyone can use the demo.
+- Message limit per IP address, because a cookie is easy to clear, plus a total daily spending cap shared by all visitors. When the cap is reached, chat pauses and the rest stays viewable.
 
 ## Out of scope
 

@@ -35,7 +35,7 @@ The bakery is modelled on a real one in Playa Venao, Panama. **All data is synth
 4. Select any batch to follow it from baker to proofing to oven.
 5. Open **Insights**, approve the croissant suggestion, and update the plan. Proofing is now longer.
 
-Everyone shares one demo bakery. **Reset demo** restores the sample data.
+You get your own copy of the bakery, without signing up, so nobody else can change what you see. **Reset demo** restores the sample data.
 
 ## What it learns
 
@@ -83,7 +83,7 @@ flowchart LR
 - **The model reads; code decides.** The model never sets a time. A deterministic engine schedules bakers, stations, proofing space and ovens, so the same input always gives the same plan.
 - **Every plan is checked twice.** A separate validator tests capacity, skills, order of steps and deliveries before a plan is saved. Tests run both over 100 different days, with and without breakdowns.
 - **Problems are shown.** If something cannot be ready on time, the plan says which order, by how much and why.
-- **It is safe to leave public.** There are limits per visitor and a daily spending cap, reserved before each call to the model. Messages are moderated, and IP addresses are stored only as a hash that changes daily.
+- **It is safe to leave public.** Each visitor works on a private copy, found by a random ID in a cookie. There are limits per visitor and a daily spending cap, reserved before each call to the model. Messages are moderated, and IP addresses are stored only as a hash that changes daily.
 
 Next.js, TypeScript, OpenAI Responses API with Structured Outputs, Supabase, Vitest, Vercel.
 
@@ -135,10 +135,10 @@ npm run replay -- --llm    # repeat the experiment above with the real model
 <details>
 <summary>Deploy your own</summary>
 
-1. Create a Supabase project and run [`0001_init.sql`](supabase/migrations/0001_init.sql) in its SQL editor.
+1. Create a Supabase project and run the files in [`supabase/migrations`](supabase/migrations) in order in its SQL editor.
 2. Import the repository in Vercel and add the settings from [`.env.example`](.env.example). Use the Supabase secret key, which only the server reads.
 3. Set a spending limit in the OpenAI project as a second safeguard.
 
-The demo resets every night, Panama time.
+Every visitor's copy starts again at midnight, Panama time.
 
 </details>

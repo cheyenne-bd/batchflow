@@ -1,12 +1,18 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createSeedState, tomorrow, type State } from "./state";
+import { rememberVisitor, visitorId } from "./visitor";
+
+const MAX_BAKERIES = 1000; // keeps the database small even if someone creates copies on purpose
 
 type Verdict = "ok" | "visitor_limit" | "budget";
+interface Row { version: number; state: State }
+/** One bakery per visitor. Usage counts are shared, because they protect the total budget. */
 interface Store {
-  read(): Promise<{ version: number; state: State } | null>;
-  /** Saves only if nobody else saved since `version` was read (0 = nothing stored yet). */
-  write(version: number, state: State): Promise<boolean>;
+  read(id: string): Promise<Row | null>;
+  /** Saves only if nothing else was saved since `version` was read (0 = nothing stored yet). */
+  write(id: string, version: number, state: State): Promise<boolean>;
+  remove(id: string): Promise<void>;
   reserve(day: string, visitor: string, limit: number, cost: number, budget: number): Promise<Verdict>;
   settle(day: string, difference: number): Promise<void>;
 }
@@ -15,21 +21,24 @@ function supabaseStore(url: string, key: string): Store {
   const db = createClient(url, key, { auth: { persistSession: false } });
   const check = (error: { message: string } | null) => { if (error) throw new Error(`Database: ${error.message}`); };
   return {
-    async read() {
-      const { data, error } = await db.from("bakery_state").select("version, state").eq("id", 1).maybeSingle();
+    async read(id) {
+      const { data, error } = await db.from("bakeries").select("version, state").eq("id", id).maybeSingle();
       check(error);
-      return data as { version: number; state: State } | null;
+      return data as Row | null;
     },
-    async write(version, state) {
+    async write(id, version, state) {
       if (version === 0) {
-        const { error } = await db.from("bakery_state").insert({ id: 1, version: 1, state });
-        if (error?.code === "23505") return false;
+        const { data, error } = await db.rpc("create_bakery", { p_id: id, p_state: state, p_max: MAX_BAKERIES });
         check(error);
-        return true;
+        return data === true;
       }
-      const { data, error } = await db.from("bakery_state").update({ version: version + 1, state }).eq("id", 1).eq("version", version).select("version");
+      const { data, error } = await db.from("bakeries").update({ version: version + 1, state, updated_at: new Date().toISOString() }).eq("id", id).eq("version", version).select("version");
       check(error);
       return (data?.length ?? 0) === 1;
+    },
+    async remove(id) {
+      const { error } = await db.from("bakeries").delete().eq("id", id);
+      check(error);
     },
     async reserve(day, visitor, limit, cost, budget) {
       const { data, error } = await db.rpc("reserve_usage", { p_day: day, p_visitor: visitor, p_limit: limit, p_cost: cost, p_budget: budget });
@@ -45,16 +54,17 @@ function supabaseStore(url: string, key: string): Store {
 
 /** For local development: data lives in this process only. */
 function memoryStore(): Store {
-  let row: { version: number; state: State } | null = null;
+  const rows = new Map<string, Row>();
   const counts = new Map<string, number>();
   const spent = new Map<string, number>();
   return {
-    async read() { return row && structuredClone(row); },
-    async write(version, state) {
-      if ((row?.version ?? 0) !== version) return false;
-      row = structuredClone({ version: version + 1, state });
+    async read(id) { return structuredClone(rows.get(id) ?? null); },
+    async write(id, version, state) {
+      if ((rows.get(id)?.version ?? 0) !== version) return false;
+      rows.set(id, structuredClone({ version: version + 1, state }));
       return true;
     },
+    async remove(id) { rows.delete(id); },
     async reserve(day, visitor, limit, cost, budget) {
       const k = `${day}:${visitor}`;
       if ((counts.get(k) ?? 0) >= limit) return "visitor_limit";
@@ -79,19 +89,34 @@ function store(): Store {
   return (shared.batchflowStore = memoryStore());
 }
 
-/** Reads the shared bakery, changes it and saves it. Retries when another visitor saved first. */
-export async function mutate<T>(change: (s: State) => { state: State; result: T }): Promise<{ state: State; result: T }> {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const row = await store().read();
-    // A new production day starts from the sample data, which is the nightly reset.
-    const fresh = row && row.state.productionDate === tomorrow() ? row.state : createSeedState(tomorrow());
-    const out = change(fresh);
-    if (out.state === row?.state || (await store().write(row?.version ?? 0, out.state))) return out;
-  }
-  throw new Error("The demo is busy. Please try again.");
+/** A visitor without a stored copy sees the sample data. So does everyone when a new production day starts. */
+const current = (row: Row | null) => (row && row.state.productionDate === tomorrow() ? row.state : createSeedState(tomorrow()));
+
+/** Only reads. Nothing is stored until the visitor changes something, so crawlers leave no copies behind. */
+export async function loadState(): Promise<State> {
+  const id = await visitorId();
+  return current(id ? await store().read(id) : null);
 }
-export async function loadState(): Promise<State> { return (await mutate((state) => ({ state, result: null }))).state; }
-export async function resetState(): Promise<State> { return (await mutate(() => ({ state: createSeedState(tomorrow()), result: null }))).state; }
+/** Reads this visitor's bakery, changes it and saves it. Retries when another tab saved first. */
+export async function mutate<T>(change: (s: State) => { state: State; result: T }): Promise<{ state: State; result: T }> {
+  const id = (await visitorId()) ?? randomUUID();
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const row = await store().read(id);
+    const before = current(row);
+    const out = change(before);
+    if (out.state === before) return out;
+    if (await store().write(id, row?.version ?? 0, out.state)) {
+      await rememberVisitor(id);
+      return out;
+    }
+  }
+  throw new Error("Too many changes at once. Please try again.");
+}
+export async function resetState(): Promise<State> {
+  const id = await visitorId();
+  if (id) await store().remove(id);
+  return current(null);
+}
 
 const number = (name: string, fallback: number) => {
   const n = Number(process.env[name]);

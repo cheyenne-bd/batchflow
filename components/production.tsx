@@ -22,7 +22,7 @@ export function Production({ initial, chatReady }: { initial: State; chatReady: 
   const log = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
 
-  // The conversation stays in this browser tab. Other visitors never see it.
+  // The conversation stays in this browser tab and is not stored on the server.
   useEffect(() => {
     try { const m = JSON.parse(sessionStorage.getItem("batchflow-chat") ?? "null"); if (Array.isArray(m) && m.length) setMessages(m); } catch { /* start fresh */ }
     loaded.current = true;

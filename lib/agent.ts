@@ -88,7 +88,7 @@ export class Refused extends Error {}
 export async function processMessage(state: State, turns: Turn[], text: string): Promise<{ extraction: Extraction; cost: number }> {
   if (!chatReady()) throw new Error("OPENAI_API_KEY, OPENAI_MODEL, OPENAI_PRICE_INPUT and OPENAI_PRICE_OUTPUT are required");
   const client = new OpenAI({ maxRetries: 0, timeout: 45_000 });
-  // Results are shown to every visitor of the shared demo, so screen the text first.
+  // The demo is open to anyone, so screen the text first.
   const check = await client.moderations.create({ model: "omni-moderation-latest", input: text });
   if (check.results.some((r) => r.flagged)) throw new Refused("I can only help with bakery orders and production updates.");
 

@@ -10,7 +10,7 @@ export function Nav() {
   const path = usePathname();
   const [busy, setBusy] = useState(false);
   async function reset() {
-    if (!confirm("Reset the demo for everyone and restore the sample data?")) return;
+    if (!confirm("Undo your changes and restore the sample data?")) return;
     setBusy(true);
     try {
       await post("/api/reset");
