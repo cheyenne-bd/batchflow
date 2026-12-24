@@ -43,7 +43,7 @@ You get your own copy of the bakery, without signing up, so nobody else can chan
 
 | The baker says | BatchFlow does |
 | --- | --- |
-| "Oven 2 is broken" | Applies it to tomorrow only |
+| "Oven 2 is broken" | Applies it to the next production day only |
 | "The croissants needed 30 more minutes" | Records one report. After three in ten production days, all in the same direction, it suggests a new duration |
 | "Maria never makes challah" | Suggests a lasting rule |
 | "Sourdough needs longer when it rains" | Saves a note, and says that the planner cannot enforce it |
@@ -81,6 +81,7 @@ flowchart LR
 ```
 
 - **The model reads; code decides.** The model never sets a time. A deterministic engine schedules bakers, stations, proofing space and ovens, so the same input always gives the same plan.
+- **One simple rule for time.** Anything sent before work starts at 02:30 goes into that day's plan. After that the plan is fixed, and messages go into the next day's plan. Bakers never have to report what they started or finished.
 - **Every plan is checked twice.** A separate validator tests capacity, skills, order of steps and deliveries before a plan is saved. Tests run both over 100 different days, with and without breakdowns.
 - **Problems are shown.** If something cannot be ready on time, the plan says which order, by how much and why.
 - **It is safe to leave public.** Each visitor works on a private copy, found by a random ID in a cookie. There are limits per visitor and a daily spending cap, reserved before each call to the model. Messages are moderated, and IP addresses are stored only as a hash that changes daily.
@@ -109,6 +110,7 @@ This is not built. It would need separate storage for each bakery, common names 
 **Other next steps**
 
 - A trial with a real bakery's messages, which matters more than any new feature
+- Replanning during the day, for example when an oven breaks at 05:00. The engine can already keep started work in place and replan the rest, and this is tested, but the app does not use it yet: it needs a reliable way to know what has really been done
 - Orders for any day, and processes that start the day before, such as overnight fermentation
 - Conditions such as temperature and humidity, which affect proofing
 - Voice messages and WhatsApp, for bakers with flour on their hands
@@ -139,6 +141,6 @@ npm run replay -- --llm    # repeat the experiment above with the real model
 2. Import the repository in Vercel and add the settings from [`.env.example`](.env.example). Use the Supabase secret key, which only the server reads.
 3. Set a spending limit in the OpenAI project as a second safeguard.
 
-Every visitor's copy starts again at midnight, Panama time.
+Every visitor's copy starts again when a new production day begins, at 02:30 Panama time.
 
 </details>

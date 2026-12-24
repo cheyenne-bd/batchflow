@@ -8,7 +8,7 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 
 ## Screens
 
-1. **Production:** Gantt chart for tomorrow with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update Plan` button, and a notice when new information may affect the current plan.
+1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update Plan` button, and a notice when new information may affect the current plan.
 2. **Insights:** what the system learned, proposals awaiting approval, reported deviations, and the replay result.
 
 ## Three separate kinds of state
@@ -24,11 +24,11 @@ The plan never changes on its own.
 ## Planning
 
 - **Code schedules; the LLM does not.** The LLM turns text into structured data and explains results. A deterministic TypeScript engine sets every time.
-- **Horizon: tomorrow's production day only.** Longer processes, such as overnight fermentation, are out of scope. Dough that needs them is assumed ready, so its tasks start at shaping.
+- **Horizon: one production day, the next that has not started.** Work starts at 02:30 Panama time. A message sent before that goes into that day's plan; from then on the plan is fixed and messages go into the next day's plan. If someone asks for a change to a day that has started, the assistant says where it goes instead. Longer processes, such as overnight fermentation, are out of scope. Dough that needs them is assumed ready, so its tasks start at shaping.
 - Supported constraints: duration, capacity, incompatibility, skill, availability, priority. Anything else is saved as a note, and the assistant says that it is not enforced.
-- Orders received today are delivered tomorrow, at 08:00 unless the message gives another time. The assistant says when it assumed the time.
+- Orders are delivered on the day being planned, at 08:00 unless the message gives another time. The assistant says when it assumed the time.
 - If not everything fits, the engine reports what conflicts and which orders would be late.
-- The engine can replan during the day: tasks whose planned end has passed count as done, and tasks under way stay in place, unless something they need has become unavailable. The demo always plans tomorrow, so nothing has started yet and this is covered by tests only.
+- The engine can replan during the day: tasks whose planned end has passed count as done, and tasks under way stay in place, unless something they need has become unavailable. The app does not use this, because a plan is fixed once its day starts. It is covered by tests only.
 
 ## Learning
 
@@ -72,7 +72,7 @@ One agent with five operations: `process_message`, `update_bakery_knowledge`, `g
 ## Public demo
 
 - Each visitor gets a private copy of the sample bakery, with no accounts. A random ID in a cookie finds it. The copy is stored at the first change, deleted after about two days without changes, and at most 1,000 exist at once.
-- A `Reset demo` button restores the visitor's own copy. Every copy also starts again each night.
+- A `Reset demo` button restores the visitor's own copy. Every copy also starts again at 02:30, when the next production day begins.
 - Chat text is kept only in the sender's browser. Resulting orders, knowledge and plans are stored in their copy.
 - Messages are screened with OpenAI's moderation endpoint, because anyone can use the demo.
 - Message limit per IP address, because a cookie is easy to clear, plus a total daily spending cap shared by all visitors. When the cap is reached, chat pauses and the rest stays viewable.

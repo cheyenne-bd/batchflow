@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { clock, label } from "@/lib/domain";
-import type { State } from "@/lib/state";
+import { DAY_START, clock, label } from "@/lib/domain";
+import { plannedDay, type State } from "@/lib/state";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
 
 interface Message { role: "user" | "assistant"; text: string; saved?: string[]; impact?: string | null; error?: boolean }
-const HELLO: Message = { role: "assistant", text: "Tomorrow's sample plan is ready. Send me orders, problems or anything you learn about the baking." };
+const HELLO: Message = { role: "assistant", text: "A sample plan is ready. Send me orders, problems or anything you learn about the baking." };
 const EXAMPLES = [
   "The beach restaurant needs 40 sourdough and 40 croissants by 7:00",
   "Oven 2 is broken",
@@ -59,7 +59,7 @@ export function Production({ initial, chatReady }: { initial: State; chatReady: 
     <div className="production">
       <section className="board" aria-label="Production plan">
         <div className="title">
-          <div><h1>Tomorrow&apos;s production</h1><p>{longDate(state.productionDate)}, plan {state.planVersion}</p></div>
+          <div><h1 suppressHydrationWarning>{plannedDay(state.productionDate) === "today" ? "Today" : "Tomorrow"}&apos;s production</h1><p>{longDate(state.productionDate)}, plan {state.planVersion}. Open for changes until work starts at {clock(DAY_START)}.</p></div>
           <button className="primary" onClick={update} disabled={busy !== null}>{busy === "plan" ? "Updating…" : "Update plan"}</button>
         </div>
         {error && <p className="alert" role="alert">{error}</p>}

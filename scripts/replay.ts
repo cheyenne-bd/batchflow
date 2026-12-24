@@ -10,7 +10,7 @@ const llm = process.argv.includes("--llm");
 // The model sees only the starting knowledge: no learned facts and no later messages.
 const state = { ...createSeedState("2026-01-05"), knowledge: STARTING_KNOWLEDGE, orders: [], runs: [] };
 const result = await runReplay(llm ? async ({ text }) => {
-  const { extraction } = await processMessage(state, [], text);
+  const { extraction } = await processMessage(state, [], text, new Date("2026-01-04T15:00:00-05:00"));
   return {
     dayRules: extraction.dayRules,
     lastingRules: extraction.lastingRules.map((l) => l.rule),

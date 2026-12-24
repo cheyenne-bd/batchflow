@@ -2,10 +2,10 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import { messageSchema } from "@/lib/agent";
 import { addDays, type Rule } from "@/lib/domain";
-import { applyExtraction, createSeedState, currentSetup, decide, replan, tomorrow, type Extraction } from "@/lib/state";
+import { applyExtraction, createSeedState, currentSetup, decide, plannedDay, planningDate, replan, type Extraction } from "@/lib/state";
 
 const seed = () => createSeedState("2026-01-20");
-const empty: Extraction = { reply: "", orders: [], dayRules: [], lastingRules: [], reports: [], notes: [] };
+const empty: Extraction = { reply: "", orders: [], dayRules: [], lastingRules: [], reports: [], notes: [], forStartedDay: false };
 const broken: Rule = { type: "availability", resource: "oven_2", unavailableFrom: 0, unavailableTo: 1440 };
 
 describe("messages", () => {
@@ -72,9 +72,17 @@ describe("sample data", () => {
       expect(s.plan!.problems).toEqual([]);
     }
   });
-  it("uses the bakery's own time zone", () => {
-    expect(tomorrow(new Date("2026-01-20T04:59:00Z"))).toBe("2026-01-20");
-    expect(tomorrow(new Date("2026-01-20T05:00:00Z"))).toBe("2026-01-21");
+  it("plans the coming day until work starts at 02:30 in Panama, then the next day", () => {
+    const at = (time: string) => { const now = new Date(`${time}:00-05:00`); const date = planningDate(now); return [date, plannedDay(date, now)]; };
+    expect(at("2026-01-19T23:59")).toEqual(["2026-01-20", "tomorrow"]);
+    expect(at("2026-01-20T00:00")).toEqual(["2026-01-20", "today"]);
+    expect(at("2026-01-20T02:29")).toEqual(["2026-01-20", "today"]);
+    expect(at("2026-01-20T02:30")).toEqual(["2026-01-21", "tomorrow"]);
+  });
+  it("says so when a request for today can only go into tomorrow's plan", () => {
+    const x = { ...empty, dayRules: [broken], forStartedDay: true };
+    expect(applyExtraction(seed(), x, new Date("2026-01-19T05:00:00-05:00")).saved.join()).toMatch(/goes into tomorrow's plan/);
+    expect(applyExtraction(seed(), x, new Date("2026-01-20T01:00:00-05:00")).saved.join()).not.toMatch(/tomorrow/);
   });
 });
 

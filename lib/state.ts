@@ -1,5 +1,5 @@
 import {
-  DEFAULT_DUE,
+  DAY_START, DEFAULT_DUE,
   PRODUCTS, RECIPES, addDays, describeRule, isUsableRule, label, clock, ruleKey,
   type DayEvent, type KnowledgeItem, type Note, type Order, type OrderLine, type Plan, type Rule, type Run, type Step, type Target, type CustomerType,
 } from "./domain";
@@ -30,15 +30,21 @@ export interface Extraction {
   lastingRules: { rule: Rule; weekday: number | null }[];
   reports: { target: Target; step: Step; actualMinutes: number | null; extraMinutes: number | null }[];
   notes: { text: string; lasting: boolean }[];
+  /** The message asks for something on a production day that has already started. */
+  forStartedDay: boolean;
 }
 export interface Outcome { state: State; saved: string[]; impact: string | null }
 
 export const LIMITS = { orders: 30, batches: 40, quantity: 300, events: 20, notes: 20, knowledge: 80 };
 
-/** Tomorrow's date in Panama, where the bakery is (UTC-5 all year). */
-export function tomorrow(now = new Date()): string {
-  return addDays(new Date(now.getTime() - 5 * 3600_000).toISOString().slice(0, 10), 1);
+/** The bakery is in Panama, which is UTC-5 all year. */
+const panama = (now: Date) => new Date(now.getTime() - 5 * 3600_000).toISOString();
+/** The day being planned: the next one that has not started. Once work starts at DAY_START, that day's plan is fixed. */
+export function planningDate(now = new Date()): string {
+  return addDays(panama(new Date(now.getTime() - DAY_START * 60_000)).slice(0, 10), 1);
 }
+export const plannedDay = (date: string, now = new Date()): "today" | "tomorrow" => (panama(now).slice(0, 10) === date ? "today" : "tomorrow");
+export const bakeryTime = (now = new Date()): string => panama(now).slice(0, 16).replace("T", " ");
 
 export function currentSetup(s: State) { return resolveSetup(s.knowledge, s.events, s.productionDate); }
 
@@ -85,9 +91,10 @@ const summary = (o: Pick<Order, "customer" | "due" | "lines">) =>
   `${o.customer}, ${clock(o.due)}: ${o.lines.map((l) => `${l.quantity} ${label(l.product).toLowerCase()}`).join(", ")}`;
 
 /** Applies an understood message. Never changes the plan or approved knowledge. */
-export function applyExtraction(input: State, x: Extraction): Outcome {
+export function applyExtraction(input: State, x: Extraction, now = new Date()): Outcome {
   const s: State = structuredClone(input);
   const saved: string[] = [];
+  const day = plannedDay(s.productionDate, now);
   const newId = (prefix: string) => `${prefix}${s.nextId++}`;
   const note = (text: string, lasting: boolean) => {
     if (s.notes.length >= LIMITS.notes) { saved.push("Not saved: the demo already holds the maximum number of notes"); return; }
@@ -125,7 +132,7 @@ export function applyExtraction(input: State, x: Extraction): Outcome {
     s.events = s.events.filter((e) => ruleKey(e.rule) !== ruleKey(rule));
     s.events.push({ id: newId("e"), rule, text });
     s.changes.push(text);
-    saved.push(`For ${s.productionDate} only: ${text}`);
+    saved.push(`For ${day} (${s.productionDate}) only: ${text}`);
   }
 
   const propose = (item: Omit<KnowledgeItem, "id" | "status">) => {
@@ -138,7 +145,7 @@ export function applyExtraction(input: State, x: Extraction): Outcome {
     propose({ rule, weekday, source: "baker_statement", evidence: ["Stated by the baker in chat"] });
   }
 
-  // Reports describe the last production day, so they feed learning, not tomorrow's plan.
+  // Reports describe the last production day, so they feed learning, not the next plan.
   const usual = resolveSetup(s.knowledge, [], s.productionDate);
   const today = addDays(s.productionDate, -1);
   let reported = false;
@@ -155,6 +162,10 @@ export function applyExtraction(input: State, x: Extraction): Outcome {
   }
   if (reported) for (const p of proposeFromRuns(s.runs, usual.duration, s.knowledge)) propose(p);
   for (const n of x.notes) note(n.text, n.lasting);
+
+  if (x.forStartedDay && day === "tomorrow" && s.changes.length > input.changes.length) {
+    saved.push(`Today's plan is fixed once work starts at ${clock(DAY_START)}, so this goes into tomorrow's plan`);
+  }
 
   let impact: string | null = null;
   if (s.changes.length > input.changes.length && s.plan) {
