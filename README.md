@@ -27,7 +27,7 @@ What this does and does not show:
 - It is a small test on data made for this project. It shows that the mechanism works, not how much a real bakery would gain.
 - The slow steps were chosen to be learnable and the plan has little slack (15 minutes), so the effect on late orders is large.
 - An earlier rule, which counted silent days as evidence that the plan was right, missed the croissant delay. The replay exposed this and the rule was changed.
-- These figures use the generator's labels for each message, so they do not measure how well the language model reads. `npm run replay -- --llm` runs the same test on the raw messages.
+- The language model (`gpt-5.4-mini`) read the original messages in this run. The messages are simple and come from a few templates, so real ones will be harder. Without `--llm`, the replay uses the generator's own labels instead and gives the same result.
 
 ## Run it locally
 
@@ -42,8 +42,8 @@ npm run dev
 Without any settings, the plan and insights work and data is kept in memory. Chat needs the four `OPENAI_` settings in `.env.local`.
 
 ```bash
-npm test          # engine, learning and state tests
-npm run replay    # recompute the results above
+npm test                   # engine, learning and state tests
+npm run replay -- --llm    # recompute the results above with the real model
 ```
 
 ## Deploy
