@@ -87,6 +87,7 @@ export interface Plan { date: string; batches: Batch[]; tasks: Task[]; problems:
 
 export const DAY_START = 150; // 02:30
 export const DAY_END = 840; // 14:00
+export const DEFAULT_DUE = 480; // 08:00, for orders that do not mention a time
 export const PROOF_HOLD = 20; // proofed dough may wait this long for an oven
 
 export const RECIPES: Record<Product, { batchSize: number; steps: [Exclude<Step, "preheat">, number][] }> = {

@@ -42,10 +42,15 @@ describe("messages", () => {
     expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change }] }).state.orders).toHaveLength(1);
     expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change, orderId: "nope" }] }).state.orders).toHaveLength(2);
   });
-  it("does not save an order without a due time", () => {
-    const out = applyExtraction(seed(), { ...empty, orders: [{ action: "add", orderId: null, customer: "Yoga place", customerType: "private", due: null, lines: [{ product: "baguettes", quantity: 40 }] }] });
-    expect(out.state.orders).toHaveLength(2);
-    expect(out.saved[0]).toContain("due time is missing");
+  it("assumes 08:00 for a new order without a time and keeps the time of an existing one", () => {
+    const line = { customer: "Yoga place", customerType: "private" as const, due: null, lines: [{ product: "baguettes" as const, quantity: 40 }] };
+    const s = seed();
+    const added = applyExtraction(s, { ...empty, orders: [{ action: "add", orderId: null, ...line }] });
+    expect(added.state.orders.at(-1)!.due).toBe(480);
+    expect(added.saved[0]).toContain("assumed 08:00");
+    const changed = applyExtraction(s, { ...empty, orders: [{ action: "replace", orderId: s.orders[0].id, ...line }] });
+    expect(changed.state.orders[0].due).toBe(s.orders[0].due);
+    expect(changed.saved[0]).not.toContain("assumed");
   });
   it("refuses orders beyond the demo limits and stays fast at the limit", () => {
     let s = seed();

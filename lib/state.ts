@@ -1,4 +1,5 @@
 import {
+  DEFAULT_DUE,
   PRODUCTS, RECIPES, addDays, describeRule, isUsableRule, label, clock, ruleKey,
   type DayEvent, type KnowledgeItem, type Note, type Order, type OrderLine, type Plan, type Rule, type Run, type Step, type Target, type CustomerType,
 } from "./domain";
@@ -103,8 +104,8 @@ export function applyExtraction(input: State, x: Extraction): Outcome {
       saved.push(`Cancelled order: ${existing!.customer}`);
       continue;
     }
-    const due = o.due ?? existing?.due;
-    if (due === undefined) { saved.push(`Not saved yet, the due time is missing: ${o.customer.slice(0, 40)}`); continue; }
+    const due = o.due ?? existing?.due ?? DEFAULT_DUE;
+    const assumed = o.due === null && !existing ? " (no time given, assumed 08:00)" : "";
     const lines = o.lines.filter((l) => Number.isInteger(l.quantity) && l.quantity > 0);
     const order: Order = { id: existing?.id ?? newId("o"), customer: o.customer.trim().slice(0, 40) || "Customer", customerType: o.customerType, due, lines };
     const next = existing ? s.orders.map((k) => (k === existing ? order : k)) : [...s.orders, order];
@@ -114,7 +115,7 @@ export function applyExtraction(input: State, x: Extraction): Outcome {
     }
     s.orders = next;
     s.changes.push(`${existing ? "Changed" : "New"} order: ${order.customer}`);
-    saved.push(`${existing ? "Order changed" : "Order"} – ${summary(order)}`);
+    saved.push(`${existing ? "Order changed" : "Order"} – ${summary(order)}${assumed}`);
   }
 
   for (const rule of x.dayRules) {

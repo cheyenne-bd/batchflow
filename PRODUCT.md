@@ -26,6 +26,7 @@ The plan never changes on its own.
 - **Code schedules; the LLM does not.** The LLM turns text into structured data and explains results. A deterministic TypeScript engine sets every time.
 - **Horizon: tomorrow's production day only.** Longer processes, such as overnight fermentation, are out of scope. Dough that needs them is assumed ready, so its tasks start at shaping.
 - Supported constraints: duration, capacity, incompatibility, skill, availability, priority. Anything else is saved as a note, and the assistant says that it is not enforced.
+- Orders received today are delivered tomorrow, at 08:00 unless the message gives another time. The assistant says when it assumed the time.
 - If not everything fits, the engine reports what conflicts and which orders would be late.
 - The engine can replan during the day: tasks whose planned end has passed count as done, and tasks under way stay in place, unless something they need has become unavailable. The demo always plans tomorrow, so nothing has started yet and this is covered by tests only.
 
