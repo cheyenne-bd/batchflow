@@ -7,7 +7,7 @@ const display = Caprasimo({ weight: "400", subsets: ["latin"], variable: "--disp
 // Rubik covers Hebrew too, so chat messages keep the same look.
 const text = Rubik({ subsets: ["latin", "hebrew"], variable: "--text" });
 
-export const metadata: Metadata = { title: "The Bakey Factory Playa Venao", description: "BatchFlow: production planning that learns how one bakery works. Demo with synthetic data." };
+export const metadata: Metadata = { title: "The Bakery Factory Playa Venao", description: "BatchFlow: production planning that learns how one bakery works. Demo with synthetic data." };
 export const viewport: Viewport = { themeColor: "#f1d9a6", width: "device-width", initialScale: 1 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -20,7 +20,7 @@ export function Nav() {
   }
   return (
     <header>
-      <div className="brand"><strong>The Bakey Factory</strong> <span>Playa Venao</span></div>
+      <div className="brand"><strong>The Bakery Factory</strong> <span>Playa Venao</span></div>
       <Clock />
       <Wheat />
       <nav aria-label="Main">
