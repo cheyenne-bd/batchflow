@@ -90,7 +90,7 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
     <div className="gantt">
       <div className="scroll" tabIndex={0} role="region" aria-label="Plan by station">
         <div className="chart" style={{ minWidth: 84 + ((to - from) / 60) * HOUR_PX }}>
-          <div className="row axis" aria-hidden="true"><div className="name" /><div className="track">{hours.map((h) => <span key={h} className={pct(h) > 97 ? "last" : undefined} style={{ left: `${pct(h)}%` }}>{clock(h)}</span>)}</div></div>
+          <div className="row axis" aria-hidden="true"><div className="name" /><div className="track">{hours.map((h) => <span key={h} className={pct(h) > 97 ? "last" : pct(h) < 3 ? "first" : undefined} style={{ left: `${pct(h)}%` }}>{clock(h)}</span>)}</div></div>
           <div className="lines" aria-hidden="true">
             {hours.map((h) => <i key={h} style={{ left: `${pct(h)}%` }} />)}
             {[...new Set(deliveries.map((d) => d.due))].map((d) => <i key={`d${d}`} className="due" style={{ left: `${pct(d)}%` }} />)}

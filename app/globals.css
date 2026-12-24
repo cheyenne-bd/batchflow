@@ -27,14 +27,14 @@ button.primary{background:var(--go);color:var(--go-ink);border-color:transparent
 .row{display:grid;grid-template-columns:84px minmax(0,1fr);border-top:1px solid var(--line)}.row.axis{border:0}
 .row .name{position:sticky;left:0;z-index:3;background:var(--white);font-weight:600;font-size:15px;padding:8px 6px 8px 0}
 .track{position:relative;padding:4px 0}.axis .track{height:26px}.axis span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--soft)}
-.axis span.last{transform:translateX(-100%)}
+.axis span.first{transform:none}.axis span.last{transform:translateX(-100%)}
 .lines{position:absolute;inset:26px 0 0 84px}.lines i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}.lines .due{width:0;background:none;border-left:2px dashed #c9a26a}
-.lane{position:relative;height:54px;margin:3px 0}.proofing .lane{height:25px}.lane.idle{height:auto;padding:5px 8px;color:var(--soft);font-size:14px}
+.lane{position:relative;height:58px;margin:3px 0}.proofing .lane{height:25px}.lane.idle{height:auto;padding:5px 8px;color:var(--soft);font-size:14px}
 .block{position:absolute;top:0;bottom:0;min-height:0;padding:3px 2px 3px 3px;border:0;border-radius:5px;overflow:hidden;text-align:start;font-size:12px;line-height:13px;color:var(--ink)}
 .block strong{font-weight:600;hyphens:manual}.block span{white-space:nowrap}
 .block.prep{background:var(--prep);box-shadow:inset 0 0 0 1.5px var(--edge)}.block.proof{background:#e2ae5f;white-space:nowrap;padding:5px 7px;font-size:13px;line-height:15px}.block.bake{background:var(--bake);color:var(--go-ink)}
 .block.heat{background:repeating-linear-gradient(135deg,var(--prep) 0 4px,var(--white) 4px 9px);box-shadow:inset 0 0 0 1.5px var(--edge)}
-.block.thin{writing-mode:vertical-rl;font-size:11px;line-height:12px;padding:0 1px;text-align:center}.block.thin strong{hyphens:none}
+.block.thin{writing-mode:vertical-rl;font-size:10.5px;letter-spacing:-.01em;line-height:12px;padding:0 1px;text-align:center}.block.thin strong{hyphens:none}
 .block.late{box-shadow:inset 0 0 0 3px #c22f16}.block.off{opacity:.28}.block.on{outline:2px solid var(--ink);outline-offset:1px;z-index:2}button.block:hover{filter:brightness(1.06)}
 .deliveries .lane{height:22px;margin:2px 0}.flag{position:absolute;top:0;white-space:nowrap;font-size:14px;line-height:22px;padding:0 8px;border-inline-start:3px solid var(--ink);background:var(--white)}.flag.flip{border-inline-start:0;border-inline-end:3px solid var(--ink)}.flag.late{color:#a3240e;font-weight:600;border-color:#c22f16}
 .follow{margin:12px 0 0;min-height:48px;max-width:none;color:var(--soft)}.follow strong{color:var(--ink)}
