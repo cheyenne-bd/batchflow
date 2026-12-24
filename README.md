@@ -1,5 +1,7 @@
 # BatchFlow
 
+**Live demo:** https://batchflow-wine.vercel.app
+
 An AI production planner for a small bakery. The baker writes orders, problems and feedback in plain text. BatchFlow builds a feasible plan for tomorrow and gets better at estimating as it learns how this bakery works.
 
 **All data is synthetic.** The bakery is modelled on a real one in Playa Venao, Panama, but no number here was measured there.
