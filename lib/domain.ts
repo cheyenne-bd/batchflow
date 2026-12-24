@@ -41,6 +41,19 @@ export interface Order {
 }
 
 export type KnowledgeStatus = "proposed" | "approved" | "rejected" | "replaced";
+/** Where a piece of information came from. Kept so that later versions can learn more from it, such as the effect of humidity. */
+export interface Source {
+  /** The baker's own words. */
+  text: string;
+  receivedAt: string; // ISO 8601, UTC
+  /** The production day it describes, or the first day it applies to. */
+  about: string;
+  /** The cause the baker gave, if any. Not used by the planner. */
+  reason: string | null;
+  /** What a report said the step took, even if a later report corrected it. */
+  minutes?: number;
+}
+
 export interface KnowledgeItem {
   id: string;
   rule: Rule;
@@ -49,15 +62,16 @@ export interface KnowledgeItem {
   status: KnowledgeStatus;
   source: "starting_profile" | "baker_statement" | "repeated_reports";
   evidence: string[];
+  sources?: Source[];
   /** Runs known when the item was decided, so a rejected idea needs new evidence to return. */
   runsAtDecision?: number;
 }
 
-export interface DayEvent { id: string; rule: Rule; text: string }
-export interface Note { id: string; text: string; lasting: boolean }
+export interface DayEvent { id: string; rule: Rule; text: string; source?: Source }
+export interface Note { id: string; text: string; lasting: boolean; source?: Source }
 
 /** One production day of one step. Unreported runs are assumed to match the plan. */
-export interface Run { date: string; target: Target; step: Step; planned: number; minutes: number; reported: boolean }
+export interface Run { date: string; target: Target; step: Step; planned: number; minutes: number; reported: boolean; sources?: Source[] }
 
 export interface Task {
   id: string;

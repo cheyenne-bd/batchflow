@@ -29,7 +29,7 @@ describe("messages", () => {
   it("proposes a new duration after three reports", () => {
     let s = createSeedState("2026-01-20");
     s = { ...s, runs: s.runs.filter((r) => r.target !== "bagels") };
-    const report: Extraction = { ...empty, reports: [{ target: "bagels", step: "proof", actualMinutes: null, extraMinutes: 15 }] };
+    const report: Extraction = { ...empty, reports: [{ target: "bagels", step: "proof", actualMinutes: null, extraMinutes: 15, reason: null }] };
     for (let i = 0; i < 3; i++) s = applyExtraction({ ...s, productionDate: addDays("2026-01-20", i) }, report).state;
     expect(s.knowledge.at(-1)).toMatchObject({ status: "proposed", source: "repeated_reports", rule: { target: "bagels", minutes: 55 } });
   });
@@ -63,6 +63,27 @@ describe("messages", () => {
   });
 });
 
+describe("sources", () => {
+  const report = (extraMinutes: number, reason: string | null): Extraction => ({ ...empty, reports: [{ target: "croissants", step: "proof", actualMinutes: null, extraMinutes, reason }] });
+  it("keeps the message, its dates and the stated reason with the report and the suggestion", () => {
+    const s = applyExtraction(seed(), report(30, "unusual humidity"), "Needed 30 more, it was so humid", new Date("2026-01-19T15:00:00Z")).state;
+    const source = { text: "Needed 30 more, it was so humid", receivedAt: "2026-01-19T15:00:00.000Z", about: "2026-01-19", reason: "unusual humidity", minutes: 150 };
+    expect(s.runs.at(-1)!.sources).toEqual([source]);
+    const suggestion = s.knowledge.findLast((k) => k.status === "proposed")!;
+    expect(suggestion.sources).toContainEqual(source);
+    expect(suggestion.evidence.at(-1)).toBe("2026-01-19: 150 min, planned 120. Reason given: unusual humidity");
+  });
+  it("keeps the first message when a second one corrects it", () => {
+    const first = applyExtraction(seed(), report(30, null), "30 more").state;
+    const run = applyExtraction(first, report(20, null), "sorry, 20").state.runs.at(-1)!;
+    expect(run.minutes).toBe(140);
+    expect(run.sources!.map((x) => [x.text, x.minutes])).toEqual([["30 more", 150], ["sorry, 20", 140]]);
+  });
+  it("has the baker's words behind every sample report", () => {
+    expect(seed().runs.filter((r) => r.reported).every((r) => r.sources?.[0].text)).toBe(true);
+  });
+});
+
 describe("sample data", () => {
   it("tells the same story whatever the date", () => {
     for (let i = 0; i < 365; i += 1) {
@@ -81,8 +102,8 @@ describe("sample data", () => {
   });
   it("says so when a request for today can only go into tomorrow's plan", () => {
     const x = { ...empty, dayRules: [broken], forStartedDay: true };
-    expect(applyExtraction(seed(), x, new Date("2026-01-19T05:00:00-05:00")).saved.join()).toMatch(/goes into tomorrow's plan/);
-    expect(applyExtraction(seed(), x, new Date("2026-01-20T01:00:00-05:00")).saved.join()).not.toMatch(/tomorrow/);
+    expect(applyExtraction(seed(), x, "", new Date("2026-01-19T05:00:00-05:00")).saved.join()).toMatch(/goes into tomorrow's plan/);
+    expect(applyExtraction(seed(), x, "", new Date("2026-01-20T01:00:00-05:00")).saved.join()).not.toMatch(/tomorrow/);
   });
 });
 

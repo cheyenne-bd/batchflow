@@ -37,6 +37,8 @@ The plan never changes on its own.
 - A lasting statement ("croissants always need longer") becomes a proposal for approval.
 - Repeated deviations also become a proposal: at least three reports in the last ten runs, all in the same direction. The suggested duration is the median of those reports. One bad day therefore changes nothing.
 - Each knowledge item records its source, scope and status (proposed, approved, rejected).
+- Reports, day events, notes and learned knowledge keep the original message, when it was sent and which production day it is about. Reports also keep the reason, if the baker gave one. A correction does not delete the earlier message.
+- **Causes are recorded, not modelled.** "30 more minutes because of the humidity" is stored with its reason, and the baker sees the reason before approving a new duration. The planner does not yet link humidity to proofing time. A statement that holds only under a condition becomes a note, not a rule.
 - Statistics are computed in code. The LLM only words them.
 
 ## Synthetic data
@@ -73,7 +75,7 @@ One agent with five operations: `process_message`, `update_bakery_knowledge`, `g
 
 - Each visitor gets a private copy of the sample bakery, with no accounts. A random ID in a cookie finds it. The copy is stored at the first change, deleted after about two days without changes, and at most 1,000 exist at once.
 - A `Reset demo` button restores the visitor's own copy. Every copy also starts again at 02:30, when the next production day begins.
-- Chat text is kept only in the sender's browser. Resulting orders, knowledge and plans are stored in their copy.
+- The conversation is kept only in the sender's browser. Their copy stores orders, knowledge and plans, plus the messages that reports, events, notes and knowledge came from. It is deleted with the copy.
 - Messages are screened with OpenAI's moderation endpoint, because anyone can use the demo.
 - Message limit per IP address, because a cookie is easy to clear, plus a total daily spending cap shared by all visitors. When the cap is reached, chat pauses and the rest stays viewable.
 

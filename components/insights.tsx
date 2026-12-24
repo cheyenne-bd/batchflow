@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { describeRule, label } from "@/lib/domain";
+import { describeRule, label, type Source } from "@/lib/domain";
 import { generateInsights, type State } from "@/lib/state";
 import replay from "@/lib/synthetic/replay-result.json";
 import { post } from "./api";
@@ -13,6 +13,14 @@ function Pair({ title, before, after, unit }: { title: string; before: number; a
       {([["Starting knowledge", before, "was"], ["After learning", after, "now"]] as const).map(([name, v, c]) => (
         <div key={name}><span>{name}</span><div className="meter"><i className={c} style={{ width: `${(v / max) * 100}%` }} /></div><strong>{v}{unit}</strong></div>
       ))}</div>
+  );
+}
+
+function Messages({ sources = [] }: { sources?: Source[] }) {
+  if (!sources.length) return null;
+  return (
+    <details className="sources"><summary>{sources.length === 1 ? "Original message" : `Original messages (${sources.length})`}</summary>
+      <ul>{sources.map((s, i) => <li key={i}><span>{s.about}</span> <q dir="auto">{s.text}</q></li>)}</ul></details>
   );
 }
 
@@ -35,7 +43,7 @@ export function Insights({ initial }: { initial: State }) {
         <h2>Waiting for your approval</h2>
         {pending.length === 0 && <p className="empty">Nothing is waiting. Suggestions appear after repeated reports, or when you say that something is always true.</p>}
         {pending.map((k) => (
-          <article key={k.id}><div><h3>{describeRule(k.rule, k.weekday)}</h3><ul>{k.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul></div>
+          <article key={k.id}><div><h3>{describeRule(k.rule, k.weekday)}</h3><ul>{k.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul><Messages sources={k.sources} /></div>
             <div className="actions"><button className="primary" disabled={busy} onClick={() => decide(k.id, true)}>Approve</button><button disabled={busy} onClick={() => decide(k.id, false)}>Reject</button></div></article>
         ))}
         {state.changes.length > 0 && <p role="status"><strong>Approved changes take effect when you select Update plan on the Production screen.</strong></p>}
@@ -43,7 +51,7 @@ export function Insights({ initial }: { initial: State }) {
 
       <section><h2>Learned so far</h2>
         {learned.length === 0 && <p className="empty">Nothing has been approved yet.</p>}
-        <ul className="facts">{learned.map((k) => <li key={k.id}><strong>{describeRule(k.rule, k.weekday)}</strong><span>{k.evidence[0]}</span></li>)}</ul>
+        <ul className="facts">{learned.map((k) => <li key={k.id}><strong>{describeRule(k.rule, k.weekday)}</strong><span>{k.evidence[0]}</span><Messages sources={k.sources} /></li>)}</ul>
         {lasting.length > 0 && <><h3>Notes that the planner cannot enforce</h3><ul>{lasting.map((n) => <li key={n.id}>{n.text}</li>)}</ul></>}
         <details className="tasks"><summary>Starting knowledge ({starting.length})</summary><ul>{starting.map((k) => <li key={k.id}>{describeRule(k.rule, k.weekday)}</li>)}</ul></details>
       </section>

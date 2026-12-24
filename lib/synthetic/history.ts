@@ -89,7 +89,7 @@ export function generateHistory(firstDate: string, days = 14): HistoryDay[] {
 }
 
 /** One run per step per day. Uses only the plan and the understood messages, never the truth. */
-export function runsFromDay(day: Pick<HistoryDay, "date" | "plan">, reports: MessageLabel["reports"]): Run[] {
+export function runsFromDay(day: Pick<HistoryDay, "date" | "plan">, reports: (MessageLabel["reports"][number] & { text?: string })[]): Run[] {
   const seen = new Map<string, Run>();
   for (const t of day.plan.tasks) {
     const target = (t.product ?? t.station) as Target;
@@ -98,7 +98,10 @@ export function runsFromDay(day: Pick<HistoryDay, "date" | "plan">, reports: Mes
   }
   for (const x of reports) {
     const run = seen.get(`${x.target}:${x.step}`);
-    if (run) { run.minutes = run.planned + x.extraMinutes; run.reported = true; }
+    if (!run) continue;
+    run.minutes = run.planned + x.extraMinutes;
+    run.reported = true;
+    if (x.text) run.sources = [{ text: x.text, receivedAt: `${day.date}T17:00:00.000Z`, about: day.date, reason: null, minutes: run.minutes }];
   }
   return [...seen.values()];
 }

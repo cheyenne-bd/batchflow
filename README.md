@@ -45,10 +45,11 @@ You get your own copy of the bakery, without signing up, so nobody else can chan
 | --- | --- |
 | "Oven 2 is broken" | Applies it to the next production day only |
 | "The croissants needed 30 more minutes" | Records one report. After three in ten production days, all in the same direction, it suggests a new duration |
+| "30 more minutes, it was very humid" | Also keeps the reason and shows it before you approve anything |
 | "Maria never makes challah" | Suggests a lasting rule |
 | "Sourdough needs longer when it rains" | Saves a note, and says that the planner cannot enforce it |
 
-Every suggestion shows its evidence, and nothing becomes lasting knowledge without approval. The language model is not retrained. What improves is a readable model of the bakery that a person can check and correct.
+Every suggestion shows its evidence, including the original messages, and nothing becomes lasting knowledge without approval. The language model is not retrained. What improves is a readable model of the bakery that a person can check and correct.
 
 ## Does learning improve the plan?
 
@@ -112,7 +113,7 @@ This is not built. It would need separate storage for each bakery, common names 
 - A trial with a real bakery's messages, which matters more than any new feature
 - Replanning during the day, for example when an oven breaks at 05:00. The engine can already keep started work in place and replan the rest, and this is tested, but the app does not use it yet: it needs a reliable way to know what has really been done
 - Orders for any day, and processes that start the day before, such as overnight fermentation
-- Conditions such as temperature and humidity, which affect proofing
+- Learning causes, not only durations: how humidity, temperature or a new flour changes proofing. Reports already keep the original message, its date and the reason given, so this could start from existing data
 - Voice messages and WhatsApp, for bakers with flour on their hands
 
 The same loop of planning, reporting and learning could suit other small producers, such as commercial kitchens.

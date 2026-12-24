@@ -1,7 +1,7 @@
 import {
   DAY_START, DEFAULT_DUE,
   PRODUCTS, RECIPES, addDays, describeRule, isUsableRule, label, clock, ruleKey,
-  type DayEvent, type KnowledgeItem, type Note, type Order, type OrderLine, type Plan, type Rule, type Run, type Step, type Target, type CustomerType,
+  type DayEvent, type KnowledgeItem, type Note, type Order, type OrderLine, type Plan, type Rule, type Run, type Source, type Step, type Target, type CustomerType,
 } from "./domain";
 import { generateProductionPlan, resolveSetup, validateProductionPlan } from "./engine";
 import { addProposal, proposeFromRuns, updateBakeryKnowledge } from "./learning";
@@ -28,7 +28,7 @@ export interface Extraction {
   orders: { action: "add" | "replace" | "cancel"; orderId: string | null; customer: string; customerType: CustomerType; due: number | null; lines: OrderLine[] }[];
   dayRules: Rule[];
   lastingRules: { rule: Rule; weekday: number | null }[];
-  reports: { target: Target; step: Step; actualMinutes: number | null; extraMinutes: number | null }[];
+  reports: { target: Target; step: Step; actualMinutes: number | null; extraMinutes: number | null; reason: string | null }[];
   notes: { text: string; lasting: boolean }[];
   /** The message asks for something on a production day that has already started. */
   forStartedDay: boolean;
@@ -50,7 +50,7 @@ export function currentSetup(s: State) { return resolveSetup(s.knowledge, s.even
 
 export function createSeedState(productionDate: string): State {
   const history = generateHistory(addDays(productionDate, -15));
-  const runs = history.flatMap((d) => runsFromDay(d, d.messages.flatMap((m) => m.label.reports)));
+  const runs = history.flatMap((d) => runsFromDay(d, d.messages.flatMap((m) => m.label.reports.map((r) => ({ ...r, text: m.text })))));
   let knowledge = STARTING_KNOWLEDGE;
   let nextId = 100;
   for (const p of proposeFromRuns(runs, resolveSetup(knowledge, [], productionDate).duration, knowledge)) {
@@ -91,14 +91,15 @@ const summary = (o: Pick<Order, "customer" | "due" | "lines">) =>
   `${o.customer}, ${clock(o.due)}: ${o.lines.map((l) => `${l.quantity} ${label(l.product).toLowerCase()}`).join(", ")}`;
 
 /** Applies an understood message. Never changes the plan or approved knowledge. */
-export function applyExtraction(input: State, x: Extraction, now = new Date()): Outcome {
+export function applyExtraction(input: State, x: Extraction, text = "", now = new Date()): Outcome {
   const s: State = structuredClone(input);
   const saved: string[] = [];
   const day = plannedDay(s.productionDate, now);
+  const source = (about: string, reason: string | null = null): Source => ({ text, receivedAt: now.toISOString(), about, reason });
   const newId = (prefix: string) => `${prefix}${s.nextId++}`;
   const note = (text: string, lasting: boolean) => {
     if (s.notes.length >= LIMITS.notes) { saved.push("Not saved: the demo already holds the maximum number of notes"); return; }
-    s.notes.push({ id: newId("n"), text: text.slice(0, 160), lasting });
+    s.notes.push({ id: newId("n"), text: text.slice(0, 160), lasting, source: source(s.productionDate) });
     saved.push(`Saved as a note, not enforced in the plan: ${text.slice(0, 160)}`);
   };
 
@@ -130,7 +131,7 @@ export function applyExtraction(input: State, x: Extraction, now = new Date()): 
     if (s.events.length >= LIMITS.events) { saved.push("Not saved: the demo already holds the maximum number of updates for one day"); continue; }
     const text = describeRule(rule);
     s.events = s.events.filter((e) => ruleKey(e.rule) !== ruleKey(rule));
-    s.events.push({ id: newId("e"), rule, text });
+    s.events.push({ id: newId("e"), rule, text, source: source(s.productionDate) });
     s.changes.push(text);
     saved.push(`For ${day} (${s.productionDate}) only: ${text}`);
   }
@@ -142,7 +143,7 @@ export function applyExtraction(input: State, x: Extraction, now = new Date()): 
   };
   for (const { rule, weekday } of x.lastingRules) {
     if (!isUsableRule(rule)) { note(describeRule(rule, weekday), true); continue; }
-    propose({ rule, weekday, source: "baker_statement", evidence: ["Stated by the baker in chat"] });
+    propose({ rule, weekday, source: "baker_statement", evidence: ["Stated by the baker in chat"], sources: [source(s.productionDate)] });
   }
 
   // Reports describe the last production day, so they feed learning, not the next plan.
@@ -155,9 +156,13 @@ export function applyExtraction(input: State, x: Extraction, now = new Date()): 
     const planned = usual.duration(r.target, r.step);
     const minutes = r.actualMinutes ?? planned + (r.extraMinutes ?? 0);
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 720) { saved.push("Not saved: the reported time is not realistic"); continue; }
+    const reason = r.reason?.trim().slice(0, 100) || null;
+    // A later report for the same day corrects the time, but the earlier message is kept.
+    const earlier = s.runs.find((k) => k.date === today && k.target === r.target && k.step === r.step)?.sources ?? [];
+    const sources = [...earlier, { ...source(today, reason), minutes }].slice(-5);
     s.runs = s.runs.filter((k) => !(k.date === today && k.target === r.target && k.step === r.step));
-    s.runs.push({ date: today, target: r.target, step: r.step, planned, minutes, reported: true });
-    saved.push(`Reported: ${label(r.target)} ${r.step} took ${minutes} min, planned ${planned}`);
+    s.runs.push({ date: today, target: r.target, step: r.step, planned, minutes, reported: true, sources });
+    saved.push(`Reported: ${label(r.target)} ${r.step} took ${minutes} min, planned ${planned}${reason ? `. Reason noted: ${reason}` : ""}`);
     reported = true;
   }
   if (reported) for (const p of proposeFromRuns(s.runs, usual.duration, s.knowledge)) propose(p);

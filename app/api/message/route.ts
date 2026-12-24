@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     const { extraction, cost } = await processMessage(state, history, text);
     await usage.settle(cost);
     const { state: next, result } = await mutate<Outcome>((s) => {
-      const result = applyExtraction(s, extraction);
+      const result = applyExtraction(s, extraction, text);
       return { state: result.state, result };
     });
     return Response.json({ state: next, reply: extraction.reply, saved: result.saved, impact: result.impact });

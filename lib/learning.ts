@@ -35,14 +35,20 @@ export function proposeFromRuns(runs: Run[], current: (target: Target, step: Ste
     if (!reports.every((r) => r.minutes > now) && !reports.every((r) => r.minutes < now)) continue;
     const minutes = Math.round(median(reports.map((r) => r.minutes)) / 5) * 5;
     if (Math.abs(minutes - now) < MIN_CHANGE) continue;
-    if (same.some((k) => k.status === "proposed" && k.rule.type === "duration" && k.rule.minutes === minutes)) continue;
-    out.push({
+    const item: KnowledgeItem = {
       id: "", rule: { type: "duration", target, step, minutes }, weekday: null, status: "proposed", source: "repeated_reports",
       evidence: [
         `Reported on ${reports.length} of the last ${last.length} production days`,
-        ...reports.map((r) => `${r.date}: ${r.minutes} min, planned ${r.planned}`),
+        ...reports.map((r) => {
+          const reason = r.sources?.at(-1)?.reason;
+          return `${r.date}: ${r.minutes} min, planned ${r.planned}${reason ? `. Reason given: ${reason}` : ""}`;
+        }),
       ],
-    });
+      sources: reports.flatMap((r) => r.sources ?? []),
+    };
+    // An open suggestion is refreshed when there is new evidence, even if the estimate stays the same.
+    const unchanged = (k: KnowledgeItem) => k.status === "proposed" && k.rule.type === "duration" && k.rule.minutes === minutes && k.evidence.join() === item.evidence.join();
+    if (!same.some(unchanged)) out.push(item);
   }
   return out;
 }
