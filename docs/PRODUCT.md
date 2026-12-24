@@ -1,4 +1,4 @@
-# BatchFlow: product definition (MVP)
+# BatchFlow: product definition
 
 An AI production manager that learns how one bakery works. The baker sends orders and updates in plain text. BatchFlow turns them into a feasible production plan and improves its estimates from feedback.
 
@@ -45,9 +45,7 @@ The plan never changes on its own.
 - **Resources:** one head baker, two bakers, two ovens, one mixer, two worktables, one proofing area.
 - **History:** 14 days of orders, plans, incidents and baker messages.
 
-The generator contains facts that BatchFlow is not told:
-
-Both durations vary by up to 5 minutes from day to day.
+The generator contains facts that BatchFlow is not told. Both durations vary by up to 5 minutes from day to day.
 
 | Hidden fact | Initial belief | Truth |
 | --- | --- | --- |
@@ -83,7 +81,7 @@ One agent with five operations: `process_message`, `update_bakery_knowledge`, `g
 
 Accounts, onboarding, product and resource screens, inventory, demand forecasting, multiple bakeries, automatic replanning, execution tracking.
 
-**Later (list in README):** voice messages, multi-day processes, WhatsApp, separate demo copies per visitor.
+What could come next, including learning across bakeries, is in the [README](../README.md#where-this-could-go).
 
 ## Done when
 
@@ -95,11 +93,3 @@ Accounts, onboarding, product and resource screens, inventory, demand forecastin
 6. Insights shows what was learned and why.
 7. Replay finds both hidden durations, ignores the one-off event, and reduces duration error on days 11-14.
 8. Usage limits and reset work on the deployed demo.
-
-## Build order
-
-1. Planning engine and validator, with tests
-2. Synthetic data and replay
-3. Message processing and learning
-4. Production screen
-5. Insights, usage limits, deployment, README

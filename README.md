@@ -1,35 +1,119 @@
 # BatchFlow
 
-**Live demo:** https://batchflow-bakeryvenao.vercel.app
+**Bakery production planning that learns from the bakers' own words.**
 
-An AI production planner for a small bakery. The baker writes orders, problems and feedback in plain text. BatchFlow builds a feasible plan for tomorrow and gets better at estimating as it learns how this bakery works.
+[**Open the live demo**](https://batchflow-bakeryvenao.vercel.app) | [Product definition](docs/PRODUCT.md)
 
-**All data is synthetic.** The bakery is modelled on a real one in Playa Venao, Panama, but no number here was measured there.
+A baker writes "the croissants needed another 30 minutes today". BatchFlow understands it, notices when it keeps happening, suggests a better estimate, and uses it in the next plan once the baker approves.
 
-## How it works
+![The production plan, with one batch of croissants followed from the baker to proofing to the oven](docs/images/production.png)
 
-- **The language model reads; code plans.** OpenAI turns a message into structured data. A deterministic TypeScript engine sets every time, and a separate validator checks each plan before it is saved.
-- **Three kinds of state stay apart.** Lasting knowledge changes only when the baker approves it. Orders and problems for the day are saved as they arrive. The plan changes only when someone selects **Update plan**.
-- **Learning is explainable.** Three reports in the last ten production days, all in the same direction, produce a suggestion with its evidence. A single bad day does not.
+## The idea
 
-See [PRODUCT.md](PRODUCT.md) for the full definition.
+Planning software usually asks a business to describe itself in forms and settings before it is useful, and then goes out of date. In a small bakery, that knowledge is in people's heads: which oven is slow, who does not make croissants, which customer cannot wait.
+
+BatchFlow turns this around. The baker talks to it as they would to a production manager, and it builds up a model of how this particular bakery works.
+
+```mermaid
+flowchart LR
+  A[Plan the day] --> B[Bakers work]
+  B --> C[They report what was different, in plain text]
+  C --> D[BatchFlow finds a repeated pattern]
+  D --> E{Baker approves?}
+  E -->|Yes| F[Bakery knowledge is updated]
+  E -->|No| A
+  F --> A
+```
+
+The bakery is modelled on a real one in Playa Venao, Panama. **All data is synthetic.**
+
+## Try it in two minutes
+
+1. Open the [demo](https://batchflow-bakeryvenao.vercel.app) and send: `The beach restaurant needs 40 sourdough and 40 croissants by 7:00`. Hebrew and Spanish work too.
+2. Select **Update plan**. The plan changes only when you ask, so nobody works from a schedule that moves under them.
+3. Send `Oven 2 is broken`. BatchFlow says how many tasks this affects. Update the plan again.
+4. Select any batch to follow it from baker to proofing to oven.
+5. Open **Insights**, approve the croissant suggestion, and update the plan. Proofing is now longer.
+
+Everyone shares one demo bakery. **Reset demo** restores the sample data.
+
+## What it learns
+
+![A suggestion to change croissant proofing to 145 minutes, with the reports behind it and buttons to approve or reject](docs/images/insights.png)
+
+| The baker says | BatchFlow does |
+| --- | --- |
+| "Oven 2 is broken" | Applies it to tomorrow only |
+| "The croissants needed 30 more minutes" | Records one report. After three in ten production days, all in the same direction, it suggests a new duration |
+| "Maria never makes challah" | Suggests a lasting rule |
+| "Sourdough needs longer when it rains" | Saves a note, and says that the planner cannot enforce it |
+
+Every suggestion shows its evidence, and nothing becomes lasting knowledge without approval. The language model is not retrained. What improves is a readable model of the bakery that a person can check and correct.
 
 ## Does learning improve the plan?
 
-The simulated bakery has two slow steps that BatchFlow is not told about, plus one baker who is late once, which must not become a rule. BatchFlow learns from the messages of days 1–10. It then plans days 11–14 with and without what it learned, and both sets of plans are run against the hidden durations.
+The simulated bakery hides two slow steps from BatchFlow: croissants proof for about 145 minutes instead of 120, and oven 2 heats up in about 35 minutes instead of 20. It also has a trap: one baker is late once, which must not become a rule.
 
-| Days 11–14 | Starting knowledge | After learning |
+BatchFlow read the messages of days 1–10, found both slow steps and ignored the trap. It then planned days 11–14 with and without what it had learned:
+
+| Days 11–14 | Before learning | After learning |
 | --- | --- | --- |
-| Late orders, out of 15 | 9 | 0 |
-| Average error on the two slow steps | 24.6 min | 4.6 min |
-| Average error in finish time, all batches | 9.4 min | 1.1 min |
+| Late orders, out of 15 | 9 | **0** |
+| Average error on the two slow steps | 24.6 min | **4.6 min** |
+| Average error in finish time, all batches | 9.4 min | **1.1 min** |
 
-What this does and does not show:
+**How far to trust this.** It shows that the loop works, not what a real bakery would gain. The test is small, the messages are simple, and the hidden steps were chosen to be learnable. The plan has only 15 minutes of slack, so small errors easily make orders late.
 
-- It is a small test on data made for this project. It shows that the mechanism works, not how much a real bakery would gain.
-- The slow steps were chosen to be learnable and the plan has little slack (15 minutes), so the effect on late orders is large.
-- An earlier rule, which counted silent days as evidence that the plan was right, missed the croissant delay. The replay exposed this and the rule was changed.
-- The language model (`gpt-5.4-mini`) read the original messages in this run. The messages are simple and come from a few templates, so real ones will be harder. Without `--llm`, the replay uses the generator's own labels instead and gives the same result.
+The replay also changed the design. The first learning rule treated a day without a report as proof that the plan was right. Bakers do not report every problem, so it missed the croissants. Silence no longer counts as evidence.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  M[Message] --> L[Language model: text to structured data]
+  L --> C[Orders and events for the day]
+  L --> P[Suggested knowledge]
+  P -->|Baker approves| K[Bakery knowledge]
+  C --> E[Planning engine]
+  K --> E
+  E --> V[Independent validator]
+  V --> G[Plan by station]
+```
+
+- **The model reads; code decides.** The model never sets a time. A deterministic engine schedules bakers, stations, proofing space and ovens, so the same input always gives the same plan.
+- **Every plan is checked twice.** A separate validator tests capacity, skills, order of steps and deliveries before a plan is saved. Tests run both over 100 different days, with and without breakdowns.
+- **Problems are shown.** If something cannot be ready on time, the plan says which order, by how much and why.
+- **It is safe to leave public.** There are limits per visitor and a daily spending cap, reserved before each call to the model. Messages are moderated, and IP addresses are stored only as a hash that changes daily.
+
+Next.js, TypeScript, OpenAI Responses API with Structured Outputs, Supabase, Vitest, Vercel.
+
+| Where | What |
+| --- | --- |
+| [`lib/engine.ts`](lib/engine.ts) | Planning engine and validator |
+| [`lib/learning.ts`](lib/learning.ts) | From reports to suggestions |
+| [`lib/agent.ts`](lib/agent.ts) | Understanding messages |
+| [`lib/synthetic/`](lib/synthetic) | Simulated bakery and replay |
+| [`components/`](components), [`app/`](app) | Screens and API |
+
+## Where this could go
+
+**Learning across bakeries.** Today BatchFlow knows one bakery. The larger opportunity is to connect many and find what they have in common. Knowledge is stored as a small set of typed facts, such as durations, capacities, skills and priorities, rather than free text, so it could be compared between businesses. That could make it possible to:
+
+- give a new bakery realistic starting estimates from similar ones, instead of generic defaults
+- tell apart what is true of croissants everywhere and what is true of one kitchen
+- spot bottlenecks that many bakeries share, and what the ones without them do differently
+- show an owner how their bakery compares, and whether a new oven or a change of process is likely to help
+
+This is not built. It would need separate storage for each bakery, common names for products and equipment, the owners' consent, and results that never reveal a single business.
+
+**Other next steps**
+
+- A trial with a real bakery's messages, which matters more than any new feature
+- Orders for any day, and processes that start the day before, such as overnight fermentation
+- Conditions such as temperature and humidity, which affect proofing
+- Voice messages and WhatsApp, for bakers with flour on their hands
+
+The same loop of planning, reporting and learning could suit other small producers, such as commercial kitchens.
 
 ## Run it locally
 
@@ -41,23 +125,20 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Without any settings, the plan and insights work and data is kept in memory. Chat needs the four `OPENAI_` settings in `.env.local`.
+The plan and insights work without any settings, with data kept in memory. Chat needs the `OPENAI_` settings in `.env.local`.
 
 ```bash
-npm test                   # engine, learning and state tests
-npm run replay -- --llm    # recompute the results above with the real model
+npm test                   # engine, learning, state and plan view
+npm run replay -- --llm    # repeat the experiment above with the real model
 ```
 
-## Deploy
+<details>
+<summary>Deploy your own</summary>
 
-1. Create a Supabase project and run `supabase/migrations/0001_init.sql` in its SQL editor.
-2. Import this repository in Vercel and add the settings from `.env.example`. Use the Supabase *secret* key. Only the server uses it.
-3. Set a spending limit in the OpenAI project too, as a second safeguard.
+1. Create a Supabase project and run [`0001_init.sql`](supabase/migrations/0001_init.sql) in its SQL editor.
+2. Import the repository in Vercel and add the settings from [`.env.example`](.env.example). Use the Supabase secret key, which only the server reads.
+3. Set a spending limit in the OpenAI project as a second safeguard.
 
-## Public demo
+The demo resets every night, Panama time.
 
-Everyone shares one bakery, and it resets every night (Panama time) or with **Reset demo**. Chat text stays in the visitor's browser tab and is sent to OpenAI for processing. The orders, knowledge and notes that result are visible to everyone. Messages are limited per visitor and by a daily budget. IP addresses are stored only as a keyed hash that changes daily.
-
-## Later
-
-Voice messages, processes that take more than a day (overnight fermentation is assumed done), WhatsApp, and a separate demo copy per visitor.
+</details>
