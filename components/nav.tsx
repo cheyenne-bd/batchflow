@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { post } from "./api";
+import { Clock } from "./clock";
+import { Wheat } from "./wheat";
 
 export function Nav() {
   const path = usePathname();
@@ -18,7 +20,9 @@ export function Nav() {
   }
   return (
     <header>
-      <div className="brand"><strong>BatchFlow</strong><span>Playa Venao Bakery</span></div>
+      <div className="brand"><strong>The Bakey Factory</strong> <span>Playa Venao</span></div>
+      <Clock />
+      <Wheat />
       <nav aria-label="Main">
         <Link href="/" aria-current={path === "/" ? "page" : undefined}>Production</Link>
         <Link href="/insights" aria-current={path === "/insights" ? "page" : undefined}>Insights</Link>

@@ -1,17 +1,22 @@
 import type { Metadata, Viewport } from "next";
+import { Caprasimo, Rubik } from "next/font/google";
 import { Nav } from "@/components/nav";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "BatchFlow", description: "Production planning that learns how one bakery works. Demo with synthetic data." };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+const display = Caprasimo({ weight: "400", subsets: ["latin"], variable: "--display" });
+// Rubik covers Hebrew too, so chat messages keep the same look.
+const text = Rubik({ subsets: ["latin", "hebrew"], variable: "--text" });
+
+export const metadata: Metadata = { title: "The Bakey Factory Playa Venao", description: "BatchFlow: production planning that learns how one bakery works. Demo with synthetic data." };
+export const viewport: Viewport = { themeColor: "#f1d9a6", width: "device-width", initialScale: 1 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${text.variable}`}>
       <body>
         <Nav />
         <main>{children}</main>
-        <footer>Demo with synthetic data. Everyone who opens it shares the same bakery, so please do not enter personal details.</footer>
+        <footer>Planned with BatchFlow. Demo with synthetic data. Everyone who opens it shares the same bakery, so please do not enter personal details.</footer>
       </body>
     </html>
   );
