@@ -8,7 +8,7 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 
 ## Screens
 
-1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update Plan` button, and a notice when new information may affect the current plan.
+1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update plan` button, and a notice when new information may affect the current plan.
 2. **Insights:** the past week for the manager (orders at risk, main cause, steps that ran over, bottlenecks, three recommendations), what the system learned, proposals awaiting approval, reported deviations, and the replay result.
 
 ## Three separate kinds of state
@@ -16,14 +16,14 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 | State | Holds | Changes when |
 | --- | --- | --- |
 | Bakery Knowledge | Lasting facts: durations, resources, constraints, priorities | The baker approves a proposal |
-| Daily Context | Orders, faults and notes for one day | A message arrives |
-| Production Plan | The schedule, with versions | The baker clicks `Update Plan` |
+| Daily Context | Orders, faults and reports for one day | A message arrives |
+| Production Plan | The schedule, with versions | The baker clicks `Update plan` |
 
 The plan never changes on its own.
 
 ## Planning
 
-- **Code schedules; the LLM does not.** The LLM turns text into structured data and explains results. A deterministic TypeScript engine sets every time.
+- **Code schedules; the LLM does not.** The LLM turns text into structured data and writes a short reply. A deterministic TypeScript engine sets every time, and code words the results, effects and recommendations.
 - **Horizon: one production day, the next that has not started.** Work starts at 02:30 Panama time. A message sent before that goes into that day's plan; from then on the plan is fixed and messages go into the next day's plan. If someone asks for a change to a day that has started, the assistant says where it goes instead. Longer processes, such as overnight fermentation, are out of scope. Dough that needs them is assumed ready, so its tasks start at shaping.
 - Supported constraints: duration, capacity, incompatibility, skill, availability, priority. Anything else is saved as a note, and the assistant says that it is not enforced.
 - Orders are delivered on the day being planned, at 08:00 unless the message gives another time. The assistant says when it assumed the time.
@@ -39,7 +39,7 @@ The plan never changes on its own.
 - Each knowledge item records its source, scope and status (proposed, approved, rejected).
 - Reports, day events, notes and learned knowledge keep the original message, when it was sent and which production day it is about. Reports also keep the reason, if the baker gave one. A correction does not delete the earlier message.
 - **Causes are recorded, not modelled.** "30 more minutes because of the humidity" is stored with its reason, and the baker sees the reason before approving a new duration. The planner does not yet link humidity to proofing time. A statement that holds only under a condition becomes a note, not a rule.
-- Statistics are computed in code. The LLM only words them.
+- Statistics and their wording come from code, not the LLM.
 
 ## Weekly summary
 
@@ -77,7 +77,7 @@ Replay uses the fixed dataset, never the live demo state. The README reports the
 
 Next.js and TypeScript, Supabase, OpenAI Responses API with structured outputs, Vitest, Vercel.
 
-One agent with five operations: `process_message`, `update_bakery_knowledge`, `generate_production_plan`, `validate_production_plan`, `generate_insights`.
+One LLM call per message, in `processMessage`. Everything after it is ordinary code: `applyExtraction`, `generateProductionPlan`, `validateProductionPlan`, `updateBakeryKnowledge` and `summarize`.
 
 ## Public demo
 
@@ -96,9 +96,9 @@ What could come next, including learning across bakeries, is in the [README](../
 ## Done when
 
 1. Three free-text orders become structured demand.
-2. `Update Plan` produces a valid Gantt chart from the orders and bakery knowledge.
+2. `Update plan` produces a valid Gantt chart from the orders and bakery knowledge.
 3. A fault message is understood and its impact explained, and the plan stays unchanged.
-4. `Update Plan` produces a valid revised plan.
+4. `Update plan` produces a valid revised plan.
 5. Process feedback becomes a proposal, and approving it affects the next plan.
 6. Insights shows what was learned and why.
 7. Replay finds both hidden durations, ignores the one-off event, and reduces duration error on days 11-14.

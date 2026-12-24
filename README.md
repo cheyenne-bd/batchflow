@@ -63,13 +63,15 @@ Bakers do not record start or delivery times, so the screen says that these are 
 
 The simulated bakery hides two slow steps from BatchFlow: croissants proof for about 145 minutes instead of 120, and oven 2 heats up in about 35 minutes instead of 20. It also has a trap: one baker is late once, which must not become a rule.
 
-BatchFlow read the messages of days 1–10, found both slow steps and ignored the trap. It then planned days 11–14 with and without what it had learned:
+BatchFlow read the messages of days 1–10, found both slow steps (145 and 35 minutes) and ignored the trap. It then planned days 11–14 with and without what it had learned:
 
 | Days 11–14 | Before learning | After learning |
 | --- | --- | --- |
 | Late orders, out of 15 | 9 | **0** |
 | Average error on the two slow steps | 24.6 min | **4.6 min** |
 | Average error in finish time, all batches | 9.4 min | **1.1 min** |
+
+The demo suggests 140 minutes for croissants rather than 145, because it uses the latest ten days of sample messages.
 
 **How far to trust this.** It shows that the loop works, not what a real bakery would gain. The test is small, the messages are simple, and the hidden steps were chosen to be learnable. The plan has only 15 minutes of slack, so small errors easily make orders late.
 
