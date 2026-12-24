@@ -1,0 +1,109 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { clock, label } from "@/lib/domain";
+import type { State } from "@/lib/state";
+import { longDate, post } from "./api";
+import { Gantt, TaskList } from "./gantt";
+
+interface Message { role: "user" | "assistant"; text: string; saved?: string[]; impact?: string | null; error?: boolean }
+const HELLO: Message = { role: "assistant", text: "Tomorrow's sample plan is ready. Send me orders, problems or anything you learn about the baking." };
+const EXAMPLES = [
+  "The beach restaurant needs 40 sourdough and 40 croissants by 7:00",
+  "Oven 2 is broken",
+  "The croissants needed another 30 minutes of proofing today",
+];
+
+export function Production({ initial, chatReady }: { initial: State; chatReady: boolean }) {
+  const [state, setState] = useState(initial);
+  const [messages, setMessages] = useState<Message[]>([HELLO]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<"plan" | "chat" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const loaded = useRef(false);
+
+  // The conversation stays in this browser tab. Other visitors never see it.
+  useEffect(() => {
+    try { const m = JSON.parse(sessionStorage.getItem("batchflow-chat") ?? "null"); if (Array.isArray(m) && m.length) setMessages(m); } catch { /* start fresh */ }
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (loaded.current && messages.length > 1) sessionStorage.setItem("batchflow-chat", JSON.stringify(messages.slice(-40)));
+    log.current?.scrollTo({ top: log.current.scrollHeight });
+  }, [messages, busy]);
+
+  async function send(value: string) {
+    const clean = value.trim();
+    if (!clean || busy) return;
+    const history = messages.slice(1).filter((m) => !m.error).slice(-6).map(({ role, text }) => ({ role, text: text.slice(0, 1000) }));
+    setMessages((m) => [...m, { role: "user", text: clean }]);
+    setText("");
+    setBusy("chat");
+    try {
+      const a = await post("/api/message", { text: clean, history });
+      setState(a.state);
+      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, impact: a.impact }]);
+    } catch (e) {
+      setMessages((m) => [...m, { role: "assistant", text: (e as Error).message, error: true }]);
+      setText(clean);
+    } finally { setBusy(null); }
+  }
+  async function update() {
+    setBusy("plan"); setError(null);
+    try { setState((await post("/api/plan")).state); } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  }
+
+  const plan = state.plan!;
+  const problemOrders = new Map(state.orders.map((o) => [o.id, o]));
+  return (
+    <div className="production">
+      <section className="board" aria-label="Production plan">
+        <div className="title">
+          <div><h1>Tomorrow&apos;s production</h1><p>{longDate(state.productionDate)}, plan {state.planVersion}</p></div>
+          <button className="primary" onClick={update} disabled={busy !== null}>{busy === "plan" ? "Updating…" : "Update plan"}</button>
+        </div>
+        {error && <p className="alert" role="alert">{error}</p>}
+        {state.changes.length > 0 && (
+          <div className="changes" role="status"><strong>The plan does not include {state.changes.length === 1 ? "1 change" : `${state.changes.length} changes`} yet</strong>
+            <ul>{state.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
+        )}
+        {plan.problems.length > 0 && (
+          <div className="alert"><strong>Not everything fits</strong>
+            <ul>{plan.problems.map((p, i) => (
+              <li key={i}>{label(p.product)} for {p.orderIds.map((id) => problemOrders.get(id)?.customer ?? "an earlier order").join(", ")}: {p.kind === "late" ? `${p.minutesLate} min late` : "not scheduled"}. {p.reason}.</li>
+            ))}</ul></div>
+        )}
+        <Gantt plan={plan} />
+        <TaskList plan={plan} />
+        <details className="tasks"><summary>Orders ({state.orders.length})</summary>
+          <ul className="orders">{[...state.orders].sort((a, b) => a.due - b.due).map((o) => (
+            <li key={o.id}><strong>{clock(o.due)} {o.customer}</strong><span>{o.lines.map((l) => `${l.quantity} ${label(l.product).toLowerCase()}`).join(", ")}</span></li>
+          ))}</ul></details>
+      </section>
+
+      <section className="chat" aria-label="Chat">
+        <h2>Tell BatchFlow</h2>
+        <div className="log" ref={log} aria-live="polite">
+          {messages.map((m, i) => (
+            <div key={i} className={`msg ${m.role}${m.error ? " error" : ""}`} dir="auto">
+              <p>{m.text}</p>
+              {!!m.saved?.length && <ul dir="ltr">{m.saved.map((s, j) => <li key={j}>{s}</li>)}</ul>}
+              {m.impact && <p dir="ltr"><strong>{m.impact}</strong></p>}
+            </div>
+          ))}
+          {busy === "chat" && <div className="msg assistant"><p>Reading your message…</p></div>}
+        </div>
+        {chatReady ? <>
+          {messages.length < 3 && <div className="examples">{EXAMPLES.map((e) => <button key={e} onClick={() => send(e)} disabled={busy !== null}>{e}</button>)}</div>}
+          <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
+            <label htmlFor="message">Message</label>
+            <textarea id="message" dir="auto" rows={2} maxLength={1000} value={text} placeholder="An order, a problem, or how it went"
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
+            <button className="primary" disabled={busy !== null || !text.trim()}>Send</button>
+          </form>
+        </> : <p className="empty">Chat is not set up on this deployment.</p>}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,176 @@
+import {
+  PRODUCTS, RECIPES, addDays, describeRule, isUsableRule, label, clock, ruleKey,
+  type DayEvent, type KnowledgeItem, type Note, type Order, type OrderLine, type Plan, type Rule, type Run, type Step, type Target, type CustomerType,
+} from "./domain";
+import { generateProductionPlan, resolveSetup, validateProductionPlan } from "./engine";
+import { addProposal, proposeFromRuns, updateBakeryKnowledge } from "./learning";
+import { STARTING_KNOWLEDGE, generateHistory, runsFromDay, sampleOrders } from "./synthetic/history";
+
+export interface State {
+  productionDate: string;
+  nextId: number;
+  orders: Order[];
+  events: DayEvent[];
+  notes: Note[];
+  knowledge: KnowledgeItem[];
+  runs: Run[];
+  plan: Plan | null;
+  planVersion: number;
+  earlierPlans: { version: number; plan: Plan }[];
+  /** Changes received after the current plan was made. */
+  changes: string[];
+}
+
+/** Meaning of one message, after times have been converted to minutes. */
+export interface Extraction {
+  reply: string;
+  orders: { action: "add" | "replace" | "cancel"; orderId: string | null; customer: string; customerType: CustomerType; due: number; lines: OrderLine[] }[];
+  dayRules: Rule[];
+  lastingRules: { rule: Rule; weekday: number | null }[];
+  reports: { target: Target; step: Step; actualMinutes: number | null; extraMinutes: number | null }[];
+  notes: { text: string; lasting: boolean }[];
+}
+export interface Outcome { state: State; saved: string[]; impact: string | null }
+
+export const LIMITS = { orders: 30, batches: 40, quantity: 300, events: 20, notes: 20, knowledge: 80 };
+
+/** Tomorrow's date in Panama, where the bakery is (UTC-5 all year). */
+export function tomorrow(now = new Date()): string {
+  return addDays(new Date(now.getTime() - 5 * 3600_000).toISOString().slice(0, 10), 1);
+}
+
+export function currentSetup(s: State) { return resolveSetup(s.knowledge, s.events, s.productionDate); }
+
+export function createSeedState(productionDate: string): State {
+  const history = generateHistory(addDays(productionDate, -15));
+  const runs = history.flatMap((d) => runsFromDay(d, d.messages.flatMap((m) => m.label.reports)));
+  let knowledge = STARTING_KNOWLEDGE;
+  let nextId = 100;
+  for (const p of proposeFromRuns(runs, resolveSetup(knowledge, [], productionDate).duration, knowledge)) {
+    const id = `k${nextId++}`;
+    knowledge = addProposal(knowledge, { ...p, id });
+    // In the sample story the oven lesson is already approved and the croissant one is waiting.
+    if (p.rule.type === "duration" && p.rule.step === "preheat") knowledge = updateBakeryKnowledge(knowledge, id, true, runs);
+  }
+  const orders = sampleOrders(15).slice(1, 3).map((o, i) => ({ ...o, id: `o${i + 1}` }));
+  const state: State = { productionDate, nextId, orders, events: [], notes: [], knowledge, runs, plan: null, planVersion: 0, earlierPlans: [], changes: [] };
+  return replan(state);
+}
+
+/** The only place where the plan changes. An invalid plan is never saved. */
+export function replan(s: State): State {
+  const setup = currentSetup(s);
+  const plan = generateProductionPlan({ date: s.productionDate, orders: s.orders, setup });
+  const errors = validateProductionPlan(plan, s.orders, setup);
+  if (errors.length) throw new Error(`Plan failed validation: ${errors.join("; ")}`);
+  return {
+    ...s, plan, planVersion: s.planVersion + 1, changes: [],
+    earlierPlans: s.plan ? [...s.earlierPlans, { version: s.planVersion, plan: s.plan }].slice(-5) : s.earlierPlans,
+  };
+}
+
+export function decide(s: State, id: string, approve: boolean): State {
+  const item = s.knowledge.find((k) => k.id === id && k.status === "proposed");
+  if (!item) return s;
+  return {
+    ...s, knowledge: updateBakeryKnowledge(s.knowledge, id, approve, s.runs),
+    changes: approve ? [...s.changes, describeRule(item.rule, item.weekday)] : s.changes,
+  };
+}
+
+const batchCount = (orders: Order[]) => PRODUCTS.reduce((n, p) => n + Math.ceil(
+  orders.flatMap((o) => o.lines).filter((l) => l.product === p).reduce((q, l) => q + l.quantity, 0) / RECIPES[p].batchSize), 0);
+const summary = (o: Pick<Order, "customer" | "due" | "lines">) =>
+  `${o.customer}, ${clock(o.due)}: ${o.lines.map((l) => `${l.quantity} ${label(l.product).toLowerCase()}`).join(", ")}`;
+
+/** Applies an understood message. Never changes the plan or approved knowledge. */
+export function applyExtraction(input: State, x: Extraction): Outcome {
+  const s: State = structuredClone(input);
+  const saved: string[] = [];
+  const newId = (prefix: string) => `${prefix}${s.nextId++}`;
+  const note = (text: string, lasting: boolean) => {
+    if (s.notes.length >= LIMITS.notes) { saved.push("Not saved: the demo already holds the maximum number of notes"); return; }
+    s.notes.push({ id: newId("n"), text: text.slice(0, 160), lasting });
+    saved.push(`Saved as a note, not enforced in the plan: ${text.slice(0, 160)}`);
+  };
+
+  for (const o of x.orders) {
+    const existing = o.orderId ? s.orders.find((k) => k.id === o.orderId) : undefined;
+    if (o.action !== "add" && !existing) { saved.push(`Not changed: no matching order for ${o.customer.slice(0, 40)}`); continue; }
+    if (o.action === "cancel") {
+      s.orders = s.orders.filter((k) => k !== existing);
+      s.changes.push(`Cancelled: ${existing!.customer}`);
+      saved.push(`Cancelled order: ${existing!.customer}`);
+      continue;
+    }
+    const lines = o.lines.filter((l) => Number.isInteger(l.quantity) && l.quantity > 0);
+    const order: Order = { id: existing?.id ?? newId("o"), customer: o.customer.trim().slice(0, 40) || "Customer", customerType: o.customerType, due: o.due, lines };
+    const next = existing ? s.orders.map((k) => (k === existing ? order : k)) : [...s.orders, order];
+    if (!lines.length || lines.some((l) => l.quantity > LIMITS.quantity) || next.length > LIMITS.orders || batchCount(next) > LIMITS.batches) {
+      saved.push(`Not saved, the order is empty or larger than this demo supports: ${order.customer}`);
+      continue;
+    }
+    s.orders = next;
+    s.changes.push(`${existing ? "Changed" : "New"} order: ${order.customer}`);
+    saved.push(`${existing ? "Order changed" : "Order"} – ${summary(order)}`);
+  }
+
+  for (const rule of x.dayRules) {
+    if (!isUsableRule(rule)) { note(describeRule(rule), false); continue; }
+    if (s.events.length >= LIMITS.events) { saved.push("Not saved: the demo already holds the maximum number of updates for one day"); continue; }
+    const text = describeRule(rule);
+    s.events = s.events.filter((e) => ruleKey(e.rule) !== ruleKey(rule));
+    s.events.push({ id: newId("e"), rule, text });
+    s.changes.push(text);
+    saved.push(`For ${s.productionDate} only: ${text}`);
+  }
+
+  const propose = (item: Omit<KnowledgeItem, "id" | "status">) => {
+    if (s.knowledge.length >= LIMITS.knowledge) { saved.push("Not saved: the demo already holds the maximum amount of knowledge"); return; }
+    s.knowledge = addProposal(s.knowledge, { ...item, id: newId("k"), status: "proposed" });
+    saved.push(`Waiting for approval in Insights: ${describeRule(item.rule, item.weekday)}`);
+  };
+  for (const { rule, weekday } of x.lastingRules) {
+    if (!isUsableRule(rule)) { note(describeRule(rule, weekday), true); continue; }
+    propose({ rule, weekday, source: "baker_statement", evidence: ["Stated by the baker in chat"] });
+  }
+
+  // Reports describe the last production day, so they feed learning, not tomorrow's plan.
+  const usual = resolveSetup(s.knowledge, [], s.productionDate);
+  const today = addDays(s.productionDate, -1);
+  let reported = false;
+  for (const r of x.reports) {
+    const probe: Rule = { type: "duration", target: r.target, step: r.step, minutes: 60 };
+    if (!isUsableRule(probe)) { saved.push(`Not saved: ${label(r.target)} has no ${r.step} step`); continue; }
+    const planned = usual.duration(r.target, r.step);
+    const minutes = r.actualMinutes ?? planned + (r.extraMinutes ?? 0);
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 720) { saved.push("Not saved: the reported time is not realistic"); continue; }
+    s.runs = s.runs.filter((k) => !(k.date === today && k.target === r.target && k.step === r.step));
+    s.runs.push({ date: today, target: r.target, step: r.step, planned, minutes, reported: true });
+    saved.push(`Reported: ${label(r.target)} ${r.step} took ${minutes} min, planned ${planned}`);
+    reported = true;
+  }
+  if (reported) for (const p of proposeFromRuns(s.runs, usual.duration, s.knowledge)) propose(p);
+  for (const n of x.notes) note(n.text, n.lasting);
+
+  let impact: string | null = null;
+  if (s.changes.length > input.changes.length && s.plan) {
+    const ids = new Set(s.plan.tasks.map((t) => t.id));
+    const affected = new Set(validateProductionPlan(s.plan, [], currentSetup(s)).map((e) => e.split(":")[0]).filter((id) => ids.has(id)));
+    impact = affected.size
+      ? `This affects ${affected.size} scheduled ${affected.size === 1 ? "task" : "tasks"}. The plan has not changed. Select Update plan when you are ready.`
+      : "The plan has not changed. Select Update plan to include this.";
+  }
+  return { state: s, saved, impact };
+}
+
+export interface Insight { target: Target; step: Step; current: number; reports: Run[]; days: number }
+export function generateInsights(s: State): Insight[] {
+  const setup = resolveSetup(s.knowledge, [], s.productionDate);
+  const groups = new Map<string, Run[]>();
+  for (const r of s.runs) groups.set(`${r.target}:${r.step}`, [...(groups.get(`${r.target}:${r.step}`) ?? []), r]);
+  return [...groups.values()]
+    .map((g) => ({ target: g[0].target, step: g[0].step, current: setup.duration(g[0].target, g[0].step), reports: g.filter((r) => r.reported), days: g.length }))
+    .filter((i) => i.reports.length > 0)
+    .sort((a, b) => b.reports.length - a.reports.length);
+}
