@@ -9,7 +9,7 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 ## Screens
 
 1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update Plan` button, and a notice when new information may affect the current plan.
-2. **Insights:** what the system learned, proposals awaiting approval, reported deviations, and the replay result.
+2. **Insights:** the past week for the manager (orders at risk, main cause, steps that ran over, bottlenecks, three recommendations), what the system learned, proposals awaiting approval, reported deviations, and the replay result.
 
 ## Three separate kinds of state
 
@@ -40,6 +40,14 @@ The plan never changes on its own.
 - Reports, day events, notes and learned knowledge keep the original message, when it was sent and which production day it is about. Reports also keep the reason, if the baker gave one. A correction does not delete the earlier message.
 - **Causes are recorded, not modelled.** "30 more minutes because of the humidity" is stored with its reason, and the baker sees the reason before approving a new duration. The planner does not yet link humidity to proofing time. A statement that holds only under a condition becomes a note, not a rule.
 - Statistics are computed in code. The LLM only words them.
+
+## Weekly summary
+
+- Orders at risk: the reported delays are played through the plans that were used. Steps without a report are assumed to have gone to plan.
+- Bottlenecks: how long all units of a station, or all bakers, were in use at once, according to the plans.
+- Recommendations: approve a suggested duration, add capacity or hold off, or look into a step that keeps running over. Effects on late orders come from planning the same week again with that one change. This uses the same week's reports, so it explains the past and is not a forecast.
+- No figures for things that nobody records, such as actual delivery times, waste, cost or output per hour.
+- The demo recreates the past plans from the sample data. A real bakery would store them.
 
 ## Synthetic data
 

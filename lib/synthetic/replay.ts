@@ -1,36 +1,9 @@
-import { OVENS, describeRule, type KnowledgeItem, type Plan, type Rule, type Run, type Target, type Task } from "../domain";
-import { generateProductionPlan, resolveSetup, validateProductionPlan, type Setup } from "../engine";
+import { OVENS, describeRule, type KnowledgeItem, type Rule, type Run, type Target } from "../domain";
+import { generateProductionPlan, resolveSetup, validateProductionPlan } from "../engine";
+import { playForward } from "../forecast";
 import { addProposal, proposeFromRuns, updateBakeryKnowledge } from "../learning";
 import { STARTING_KNOWLEDGE, generateHistory, runsFromDay, type HistoryMessage, type MessageLabel } from "./history";
 import { trueDuration } from "./truth";
-
-/** Plays a plan forward with the true durations; delays push later work on the same station or baker. */
-export function simulate(plan: Plan, setup: Setup): Map<string, { start: number; end: number }> {
-  const real = new Map<string, { start: number; end: number }>();
-  for (const t of [...plan.tasks].sort((a, b) => a.start - b.start || a.end - b.end)) {
-    let start = t.start;
-    const before = (o: Task) => real.has(o.id);
-    for (const o of plan.tasks.filter(before)) {
-      const end = real.get(o.id)!.end;
-      const follows = o.end <= t.start;
-      const sameBatch = o.batchId !== null && o.batchId === t.batchId;
-      const sameBaker = o.baker !== null && o.baker === t.baker;
-      const preheat = o.step === "preheat" && o.station === t.station;
-      const clash = o.station === t.station && o.step === "bake" && t.step === "bake" && setup.incompatible(o.product!, t.product!);
-      if (follows && (sameBatch || sameBaker || preheat || clash)) start = Math.max(start, end);
-    }
-    // Wait for a free slot on the station.
-    for (;;) {
-      const busy = plan.tasks.filter((o) => before(o) && o.station === t.station && o.step !== "preheat")
-        .map((o) => real.get(o.id)!).filter((x) => x.start <= start && x.end > start);
-      if (t.step === "preheat" || busy.length < setup.capacity[t.station]) break;
-      start = Math.min(...busy.map((x) => x.end));
-    }
-    const target = (t.product ?? t.station) as Target;
-    real.set(t.id, { start, end: start + trueDuration(target, t.step, t.end - t.start, plan.date) });
-  }
-  return real;
-}
 
 interface Score { durationError: number; finishError: number; lateOrders: number; plannedLate: number }
 export interface ReplayResult {
@@ -77,7 +50,7 @@ export async function runReplay(understand?: (m: HistoryMessage) => Promise<Mess
       const plan = generateProductionPlan({ date: day.date, orders: day.orders, setup });
       const broken = validateProductionPlan(plan, day.orders, setup);
       if (broken.length) throw new Error(`Invalid replay plan: ${broken.join("; ")}`);
-      const real = simulate(plan, setup);
+      const real = playForward(plan, setup, (t) => trueDuration((t.product ?? t.station) as Target, t.step, t.end - t.start, plan.date));
       for (const t of plan.tasks) {
         const target = (t.product ?? t.station) as Target;
         const inDoubt = (target === "croissants" && t.step === "proof") || (target === OVENS[1] && t.step === "preheat");

@@ -39,7 +39,7 @@ You get your own copy of the bakery, without signing up, so nobody else can chan
 
 ## What it learns
 
-![A suggestion to change croissant proofing to 145 minutes, with the reports behind it and buttons to approve or reject](docs/images/insights.png)
+![A suggestion to change croissant proofing to 140 minutes, with the reports and original messages behind it and buttons to approve or reject](docs/images/insights.png)
 
 | The baker says | BatchFlow does |
 | --- | --- |
@@ -50,6 +50,14 @@ You get your own copy of the bakery, without signing up, so nobody else can chan
 | "Sourdough needs longer when it rains" | Saves a note, and says that the planner cannot enforce it |
 
 Every suggestion shows its evidence, including the original messages, and nothing becomes lasting knowledge without approval. The language model is not retrained. What improves is a readable model of the bakery that a person can check and correct.
+
+## What a manager sees
+
+The Insights screen opens with the past week: which orders were at risk, what caused it, where capacity ran out, and three recommendations. Recommendations about late orders are tested by planning the same week again with one change at a time. In the sample week, 9 of 26 orders were at risk. One more mixer, worktable or oven deck would have left 8 or 9. Planning the right proofing time for croissants would have left none.
+
+![The week at a glance: orders at risk, the main cause, and three recommendations](docs/images/week.png)
+
+Bakers do not record start or delivery times, so the screen says that these are estimates and shows no figures that nobody measured.
 
 ## Does learning improve the plan?
 
@@ -93,6 +101,7 @@ Next.js, TypeScript, OpenAI Responses API with Structured Outputs, Supabase, Vit
 | --- | --- |
 | [`lib/engine.ts`](lib/engine.ts) | Planning engine and validator |
 | [`lib/learning.ts`](lib/learning.ts) | From reports to suggestions |
+| [`lib/summary.ts`](lib/summary.ts) | Weekly summary and recommendations |
 | [`lib/agent.ts`](lib/agent.ts) | Understanding messages |
 | [`lib/synthetic/`](lib/synthetic) | Simulated bakery and replay |
 | [`components/`](components), [`app/`](app) | Screens and API |
@@ -131,7 +140,7 @@ npm run dev
 The plan and insights work without any settings, with data kept in memory. Chat needs the `OPENAI_` settings in `.env.local`.
 
 ```bash
-npm test                   # engine, learning, state and plan view
+npm test                   # engine, learning, summary, storage and plan view
 npm run replay -- --llm    # repeat the experiment above with the real model
 ```
 

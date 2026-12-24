@@ -1,7 +1,9 @@
 "use client";
-import { useState } from "react";
-import { describeRule, label, type Source } from "@/lib/domain";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { describeRule, label, type Source, type Step, type Target } from "@/lib/domain";
 import { generateInsights, type State } from "@/lib/state";
+import type { Summary } from "@/lib/summary";
 import replay from "@/lib/synthetic/replay-result.json";
 import { post } from "./api";
 import { STEP_NAME } from "./gantt";
@@ -24,13 +26,42 @@ function Messages({ sources = [] }: { sources?: Source[] }) {
   );
 }
 
-export function Insights({ initial }: { initial: State }) {
-  const [state, setState] = useState(initial);
-  const [busy, setBusy] = useState(false);
+const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+const stepOf = (x: { target: Target; step: Step }) => `${label(x.target)}, ${STEP_NAME[x.step].toLowerCase()}`;
+
+function Week({ s }: { s: Summary }) {
+  return (
+    <section className="week"><h1>The week at a glance</h1>
+      <p className="dates">{shortDate(s.from)} to {shortDate(s.to)}, {s.days} production days. Estimated from the plans and what bakers reported.</p>
+      <p className="headline">{s.atRisk === 0 ? `None of the ${s.orders} orders was at risk of being late.` : `${s.atRisk} of ${s.orders} orders were at risk of being late.`}
+        {s.cause && ` The main cause was ${label(s.cause.target).toLowerCase()} taking longer to ${s.cause.step === "preheat" ? "heat up" : s.cause.step}: without that, ${s.cause.without === 0 ? "none" : `only ${s.cause.without}`} would have been.`}</p>
+
+      <h2>Recommendations</h2>
+      <ol className="advice">{s.recommendations.map((r) => <li key={r.title}><h3>{r.title}</h3><p>{r.why}</p><p><strong>{r.effect}</strong></p></li>)}</ol>
+
+      <div className="answers">
+        <div><h2>Orders at risk</h2>
+          {s.customers.length === 0 ? <p>None this week.</p> : <ul>{s.customers.map((c) => <li key={c.name}><strong>{c.name}</strong><span>{c.days} of {s.days} days, up to {c.worst} min late</span></li>)}</ul>}</div>
+        <div><h2>Steps that ran over</h2>
+          {s.overruns.length === 0 ? <p>None reported this week.</p> : <ul>{s.overruns.map((o) => <li key={stepOf(o)}><strong>{stepOf(o)}</strong><span>{o.extra} min over on average, reported on {o.days} of {s.days} days</span></li>)}</ul>}</div>
+        <div><h2>Bottlenecks</h2>
+          <ul>{s.full.map((f) => <li key={f.name}><strong>{f.name}</strong><span>Fully used for {f.minutes} min a day</span></li>)}</ul></div>
+      </div>
+      <details className="sources"><summary>How this is worked out</summary>
+        <p>Bakers do not record start, finish or delivery times, so these are estimates. Orders at risk come from playing the reported delays through each day&apos;s plan, assuming that everything else went to plan. Bottlenecks show how long all of something was in use at once, according to the plans. Each recommendation about late orders was tested by planning the same week again. All data is synthetic.</p></details>
+    </section>
+  );
+}
+
+export function Insights({ state, summary }: { state: State; summary: Summary }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
   const [error, setError] = useState<string | null>(null);
   async function decide(id: string, approve: boolean) {
-    setBusy(true); setError(null);
-    try { setState((await post("/api/knowledge", { id, approve })).state); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    setSaving(true); setError(null);
+    try { await post("/api/knowledge", { id, approve }); startRefresh(() => router.refresh()); } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   }
   const pending = state.knowledge.filter((k) => k.status === "proposed");
   const learned = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile");
@@ -38,9 +69,9 @@ export function Insights({ initial }: { initial: State }) {
   const lasting = state.notes.filter((n) => n.lasting);
   return (
     <div className="insights">
-      <section><h1>What BatchFlow is learning</h1>
+      <Week s={summary} />
+      <section><h2>Waiting for your approval</h2>
         {error && <p className="alert" role="alert">{error}</p>}
-        <h2>Waiting for your approval</h2>
         {pending.length === 0 && <p className="empty">Nothing is waiting. Suggestions appear after repeated reports, or when you say that something is always true.</p>}
         {pending.map((k) => (
           <article key={k.id}><div><h3>{describeRule(k.rule, k.weekday)}</h3><ul>{k.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul><Messages sources={k.sources} /></div>

@@ -105,3 +105,6 @@ export function runsFromDay(day: Pick<HistoryDay, "date" | "plan">, reports: (Me
   }
   return [...seen.values()];
 }
+
+/** The last seven sample days before the day being planned. A real bakery would store its plans instead. */
+export function recentDays(productionDate: string): HistoryDay[] { return generateHistory(addDays(productionDate, -15)).slice(-7); }
