@@ -8,7 +8,7 @@ export async function visitorId(): Promise<string | null> {
   const id = (await cookies()).get(NAME)?.value;
   return id && UUID.test(id) ? id : null;
 }
-/** Only route handlers can call this. The copy starts again each production day, so the cookie can be short-lived. */
+/** Only route handlers can call this. Lasts as long as an unchanged copy does. */
 export async function rememberVisitor(id: string): Promise<void> {
-  (await cookies()).set(NAME, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 2 * 24 * 60 * 60 });
+  (await cookies()).set(NAME, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 24 * 60 * 60 });
 }

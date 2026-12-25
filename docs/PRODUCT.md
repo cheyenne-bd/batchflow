@@ -47,7 +47,7 @@ The plan never changes on its own.
 - Bottlenecks: how long all units of a station, or all bakers, were in use at once, according to the plans.
 - Recommendations: approve a suggested duration, add capacity or hold off, or look into a step that keeps running over. Effects on late orders come from planning the same week again with that one change. This uses the same week's reports, so it explains the past and is not a forecast.
 - No figures for things that nobody records, such as actual delivery times, waste, cost or output per hour.
-- The demo recreates the past plans from the sample data. A real bakery would store them.
+- The sample days are recreated from the sample data. A visitor's own finished days are stored, up to seven.
 
 ## Synthetic data
 
@@ -81,8 +81,8 @@ One LLM call per message, in `processMessage`. Everything after it is ordinary c
 
 ## Public demo
 
-- Each visitor gets a private copy of the sample bakery, with no accounts. A random ID in a cookie finds it. The copy is stored at the first change, deleted after about two days without changes, and at most 1,000 exist at once.
-- A `Reset demo` button restores the visitor's own copy. Every copy also starts again at 02:30, when the next production day begins.
+- Each visitor gets a private copy of the sample bakery, with no accounts. A random ID in a cookie finds it. The copy is stored at the first change, kept for 30 days after the last change, and at most 1,000 exist at once.
+- A `Reset demo` button restores the visitor's own copy. When the next production day begins, at 02:30, orders, events and one-day notes start again. Knowledge, reports and lasting notes stay, and the finished day joins the history, assumed to have gone to plan unless a baker reports otherwise.
 - The conversation is kept only in the sender's browser. Their copy stores orders, knowledge and plans, plus the messages that reports, events, notes and knowledge came from. It is deleted with the copy.
 - Messages are screened with OpenAI's moderation endpoint, because anyone can use the demo.
 - Message limit per IP address, because a cookie is easy to clear, plus a total daily spending cap shared by all visitors. When the cap is reached, chat pauses and the rest stays viewable.

@@ -5,9 +5,14 @@ import {
 } from "./domain";
 import { generateProductionPlan, resolveSetup, validateProductionPlan } from "./engine";
 import { addProposal, proposeFromRuns, updateBakeryKnowledge } from "./learning";
+import type { PlannedDay } from "./summary";
 import { STARTING_KNOWLEDGE, generateHistory, runsFromDay, sampleOrders } from "./synthetic/history";
 
 export interface State {
+  /** The day this copy started from the sample data. The sample history ends before it. */
+  sampleDate?: string;
+  /** This copy's own production days since then, at most seven. */
+  days?: PlannedDay[];
   productionDate: string;
   nextId: number;
   orders: Order[];
@@ -48,6 +53,8 @@ export const bakeryTime = (now = new Date()): string => panama(now).slice(0, 16)
 
 export function currentSetup(s: State) { return resolveSetup(s.knowledge, s.events, s.productionDate); }
 
+const ordersForNewDay = (newId: () => string): Order[] => sampleOrders(15).slice(1, 3).map((o) => ({ ...o, id: newId() }));
+
 export function createSeedState(productionDate: string): State {
   const history = generateHistory(addDays(productionDate, -15));
   const runs = history.flatMap((d) => runsFromDay(d, d.messages.flatMap((m) => m.label.reports.map((r) => ({ ...r, text: m.text })))));
@@ -59,9 +66,37 @@ export function createSeedState(productionDate: string): State {
     // In the sample story the oven lesson is already approved and the croissant one is waiting.
     if (p.rule.type === "duration" && p.rule.step === "preheat") knowledge = updateBakeryKnowledge(knowledge, id, true, runs);
   }
-  const orders = sampleOrders(15).slice(1, 3).map((o, i) => ({ ...o, id: `o${i + 1}` }));
-  const state: State = { productionDate, nextId, orders, events: [], notes: [], knowledge, runs, plan: null, planVersion: 0, earlierPlans: [], changes: [] };
+  const orders = ordersForNewDay(() => `o${nextId++}`);
+  const state: State = { sampleDate: productionDate, days: [], productionDate, nextId, orders, events: [], notes: [], knowledge, runs, plan: null, planVersion: 0, earlierPlans: [], changes: [] };
   return replan(state);
+}
+
+/**
+ * Starts the next production day. The finished day joins the history, assumed to have gone to plan until a baker says otherwise.
+ * Orders, events and one-day notes start again. Knowledge, reports and lasting notes stay.
+ */
+export function startDay(s: State, productionDate: string): State {
+  let nextId = s.nextId;
+  const orders = ordersForNewDay(() => `o${nextId++}`);
+  const finished: PlannedDay[] = s.plan ? [{
+    date: s.plan.date, plan: s.plan, events: s.events,
+    orders: s.orders.filter((o) => s.plan!.batches.some((b) => b.allocations.some((a) => a.orderId === o.id))),
+    knowledge: s.knowledge.filter((k) => k.status === "approved").map(({ sources: _, ...k }) => k),
+  }] : [];
+  return replan({
+    sampleDate: s.sampleDate ?? s.productionDate, days: [...(s.days ?? []), ...finished].slice(-7),
+    productionDate, nextId, orders, events: [], notes: s.notes.filter((n) => n.lasting),
+    // Superseded suggestions are no longer needed, and would fill the limit over time.
+    knowledge: s.knowledge.filter((k) => k.status !== "replaced" || k.source === "starting_profile"),
+    runs: [...s.runs, ...finished.flatMap((d) => runsFromDay(d, []))],
+    plan: null, planVersion: 0, earlierPlans: [], changes: [],
+  });
+}
+
+/** The last seven production days. Sample days are recreated instead of stored. */
+export function recentDays(s: State): PlannedDay[] {
+  const own = s.days ?? [];
+  return [...(own.length < 7 ? generateHistory(addDays(s.sampleDate ?? s.productionDate, -15)) : []), ...own].slice(-7);
 }
 
 /** The only place where the plan changes. An invalid plan is never saved. */

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState, decide } from "@/lib/state";
+import { createSeedState, decide, recentDays } from "@/lib/state";
 import { summarize } from "@/lib/summary";
-import { recentDays } from "@/lib/synthetic/history";
 
-const week = recentDays("2026-12-25");
 const seed = createSeedState("2026-12-25");
+const week = recentDays(seed);
 const all = summarize(seed.knowledge, seed.runs, week);
 
 describe("weekly summary", () => {

@@ -2,7 +2,10 @@ import { BAKERS, DAY_END, DAY_START, DEFAULT_CAPACITY, STATIONS, describeRule, l
 import { generateProductionPlan, resolveSetup, type Setup } from "./engine";
 import { playForward } from "./forecast";
 
-export interface PlannedDay { date: string; orders: Order[]; plan: Plan; events: DayEvent[] }
+export interface PlannedDay { date: string; orders: Order[]; plan: Plan; events: DayEvent[];
+  /** What was approved that day. Sample days used the starting profile. */
+  knowledge?: KnowledgeItem[];
+}
 export interface Recommendation { title: string; why: string; effect: string }
 export interface Summary {
   from: string; to: string; days: number; orders: number;
@@ -40,9 +43,9 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
   const reports = runs.filter((r) => r.reported && r.date >= from && r.date <= to);
   const orders = week.reduce((n, d) => n + d.orders.length, 0);
 
-  // What happened: the plans that were really used, with the reported durations and the starting rules.
+  // What happened: the plans that were really used, with the reported durations and the rules of that day.
   const starting = knowledge.filter((k) => k.source === "starting_profile").map((k) => ({ ...k, status: "approved" as const }));
-  const asPlanned = (used: Run[]) => week.map((d) => late(d, d.plan, resolveSetup(starting, d.events, d.date), used));
+  const asPlanned = (used: Run[]) => week.map((d) => late(d, d.plan, resolveSetup(d.knowledge ?? starting, d.events, d.date), used));
   const happened = asPlanned(reports);
   const count = (days: { length: number }[]) => days.reduce((n, d) => n + d.length, 0);
   const atRisk = count(happened);

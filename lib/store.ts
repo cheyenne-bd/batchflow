@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { createSeedState, planningDate, type State } from "./state";
+import { createSeedState, planningDate, startDay, type State } from "./state";
 import { rememberVisitor, visitorId } from "./visitor";
 
 const MAX_BAKERIES = 1000; // keeps the database small even if someone creates copies on purpose
@@ -89,8 +89,18 @@ function store(): Store {
   return (shared.batchflowStore = memoryStore());
 }
 
-/** A visitor without a stored copy sees the sample data. So does everyone when a new production day starts. */
-const current = (row: Row | null) => (row && row.state.productionDate === planningDate() ? row.state : createSeedState(planningDate()));
+/** A visitor without a stored copy sees the sample data. A stored copy moves on to the next production day and keeps what it learned. */
+function current(row: Row | null): State {
+  const date = planningDate();
+  if (!row) return createSeedState(date);
+  if (row.state.productionDate === date) return row.state;
+  try {
+    return startDay(row.state, date);
+  } catch (e) { // never lock a visitor out of the demo
+    console.error("Could not start a new day", e);
+    return createSeedState(date);
+  }
+}
 
 /** Only reads. Nothing is stored until the visitor changes something, so crawlers leave no copies behind. */
 export async function loadState(): Promise<State> {

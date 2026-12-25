@@ -35,7 +35,7 @@ The bakery is modelled on a real one in Playa Venao, Panama. **All data is synth
 4. Select any batch to follow it from baker to proofing to oven.
 5. Open **Insights**, approve the croissant suggestion, and update the plan. Proofing is now longer.
 
-You get your own copy of the bakery, without signing up, so nobody else can change what you see. **Reset demo** restores the sample data.
+You get your own copy of the bakery, without signing up, so nobody else can change what you see. Come back another day and the orders are new, but what you taught it is still there. **Reset demo** restores the sample data.
 
 ## What it learns
 
@@ -153,6 +153,6 @@ npm run replay -- --llm    # repeat the experiment above with the real model
 2. Import the repository in Vercel and add the settings from [`.env.example`](.env.example). Use the Supabase secret key, which only the server reads.
 3. Set a spending limit in the OpenAI project as a second safeguard.
 
-Every visitor's copy starts again when a new production day begins, at 02:30 Panama time.
+A new production day begins at 02:30 Panama time. Each copy then gets new sample orders and keeps its knowledge. Copies are deleted after 30 days without changes.
 
 </details>
