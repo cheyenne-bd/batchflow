@@ -32,7 +32,7 @@ button.primary{background:var(--go);color:var(--go-ink);border-color:transparent
 .lines{position:absolute;inset:26px 0 0 84px}.lines i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}.lines .due{width:0;background:none;border-left:2px dashed #c9a26a}
 .lane{position:relative;height:28px;margin:3px 0}.lane.idle{height:auto;padding:5px 0;color:var(--soft);font-size:14px}
 .block{position:absolute;top:0;bottom:0;min-height:0;padding:0 7px;border:0;border-radius:5px;text-align:start;font-size:13px;font-weight:500;line-height:28px;white-space:nowrap;color:var(--ink)}
-.block.after span,.block.before span{position:absolute;top:0;padding:0 5px;color:var(--ink);background:var(--white)}.block.after span{left:100%}.block.before span{right:100%}
+.block.after span,.block.before span{position:absolute;top:0;padding:0 2px;color:var(--ink);background:var(--white)}.block.after span{left:calc(100% + 3px)}.block.before span{right:calc(100% + 3px)}
 .block.prep{background:var(--prep);box-shadow:inset 0 0 0 1.5px var(--edge)}.block.proof{background:#e2ae5f}.block.bake{background:var(--bake);color:var(--go-ink)}
 .block.heat{background:repeating-linear-gradient(135deg,var(--prep) 0 4px,var(--white) 4px 9px);box-shadow:inset 0 0 0 1.5px var(--edge)}
 .block.late{box-shadow:inset 0 0 0 3px #c22f16}.block.off{opacity:.28}.block.on{outline:2px solid var(--ink);outline-offset:1px;z-index:2}button.block:hover{filter:brightness(1.06)}
