@@ -21,7 +21,7 @@ That causes two problems:
 
 The baker talks to BatchFlow as they would to a production manager, by typing or speaking, in English, Hebrew or Spanish. There are no forms to fill in.
 
-1. A baker says "the croissants needed another 30 minutes today".
+1. A baker says "the croissants needed another 30 minutes of proofing today".
 2. BatchFlow notices when it keeps happening and suggests a better estimate, with the evidence.
 3. The baker approves, the next plan uses it, and the bakery keeps it.
 
@@ -113,7 +113,7 @@ Built with Next.js, TypeScript, the OpenAI Responses API with Structured Outputs
 
 | | In this demo | In the full system |
 | --- | --- | --- |
-| **Plan** | One production day at a time | Several days, long fermentation, changes during the day |
+| **Plan** | Today, updated during work, and tomorrow | Several days ahead, and long fermentation |
 | **Learn** | Durations, skills, priorities and equipment limits | Also causes, such as humidity, and what the bakery earns and wastes |
 | **Remember** | Approved facts with the messages behind them | The head baker's full know-how: recipes, techniques, and what to do when things go wrong |
 | **Data** | Synthetic | The bakery's own orders and history |

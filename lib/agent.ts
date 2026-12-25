@@ -33,7 +33,7 @@ export const messageSchema = z.object({
 });
 
 const INSTRUCTIONS = `You read messages for BatchFlow, a bakery production planner. Turn the latest message into structured data and write a short reply.
-Earlier messages are context only. Never extract something from them again, except to complete an answer to your own question.
+Only the latest message counts. alreadyHandled holds earlier messages that are done: use them only to see what words like "it" or "that order" refer to, and never list anything from them again. If the conversation shows a question of yours, the latest message may answer it: then complete what was asked about.
 
 Work starts at 02:30. planningFor is the next day that has not started, and new orders are for that day. workUnderWay is the day the bakers are working on now, or null. Dates: give a date only when the message names or clearly means one ("today", "this morning", "tomorrow", "on Friday"), and look it up in the calendar. "Now", or no mention of a day, is null: the app then decides. An order that says "today" gets today's date, even if that day has started.
 
@@ -84,10 +84,18 @@ const priceOut = () => Number(process.env.OPENAI_PRICE_OUTPUT);
 export const chatReady = () => Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL) && priceIn() > 0 && priceOut() > 0;
 const cost = (input: number, output: number) => (input * priceIn() + output * priceOut()) / 1e6;
 
+/** The end of the conversation that is still open: questions from the assistant that were not settled yet. */
+export function openTurns(turns: Turn[]): Turn[] {
+  let from = turns.length;
+  while (from >= 2 && turns[from - 1].role === "assistant" && turns[from - 2].role === "user" && /[?？؟]/.test(turns[from - 1].text)) from -= 2;
+  return turns.slice(from);
+}
 function buildInput(state: State, turns: Turn[], text: string, now = new Date()) {
+  // Messages that were dealt with are sent as data. As ordinary turns, the model sometimes carried them out again.
+  const open = openTurns(turns), handled = turns.slice(0, turns.length - open.length);
   return [
-    { role: "developer" as const, content: `Bakery data:\n${context(state, now)}` },
-    ...turns.map((t) => ({ role: t.role, content: t.text })),
+    { role: "developer" as const, content: `Bakery data:\n${context(state, now)}${handled.length ? `\nalreadyHandled:\n${JSON.stringify(handled)}` : ""}` },
+    ...open.map((t) => ({ role: t.role, content: t.text })),
     { role: "user" as const, content: text },
   ];
 }

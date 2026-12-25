@@ -38,8 +38,9 @@ Plans update themselves. How soon depends on the kind of information.
 - **Nothing is dropped to make a plan fit.** If not everything fits, the plan shows which order is late and why.
 - **An order or cancellation for a day that has started** is not saved. The assistant asks whether it can be for the next day.
 - **An order for a later day** is not saved either, because BatchFlow plans one day ahead. The reply says so.
-- **"The croissants need 30 more minutes"** is used for learning and does not move today's work.
+- **"The croissants need 30 more minutes of proofing"** is used for learning and does not move today's work. If the message does not say which step, the assistant asks.
 - **Undo** takes back the last change only. If work has moved on since, the rest of today is planned again from now, because the old plan can no longer be followed.
+- A page that is left open moves on to the new day by itself when work starts.
 - A fault reported when nobody is working affects the next day only.
 - **Limit:** bakers do not record start and finish times, so planning the rest of a day assumes that the work so far went to plan. The screen says so.
 

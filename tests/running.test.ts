@@ -65,6 +65,12 @@ describe("a fault while work is under way", () => {
     expect(applyExtraction(seed(), out("maria", TOMORROW), "", at("05:00")).updates.map((u) => u.day)).toEqual(["next"]);
     expect(applyExtraction(seed(), out("maria", TODAY, 0, 240), "", at("05:00")).saved[0]).toMatch(/already over/);
   });
+  it("does not mistake an earlier day for today, but a broken oven is still broken", () => {
+    const yesterday = addDays(TODAY, -1);
+    const late = applyExtraction(seed(), out("luis", yesterday, 0, 720), "", at("06:30"));
+    expect([late.updates, late.saved]).toEqual([[], ["Nothing to change: that day is over"]]);
+    expect(applyExtraction(seed(), out("oven_2", yesterday), "", at("06:30")).updates.map((u) => u.day)).toEqual(["running", "next"]);
+  });
   it("affects only the next day when nobody is working", () => {
     for (const time of ["20:00", "01:00"]) {
       const s = time === "01:00" ? createSeedState(TODAY) : seed();

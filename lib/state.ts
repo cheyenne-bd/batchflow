@@ -308,17 +308,21 @@ export function applyExtraction(input: State, x: Extraction, text = "", now = ne
   const reports = [...x.reports];
   const put = (events: DayEvent[], rule: Rule, about: string, ongoing: boolean) =>
     [...events.filter((e) => ruleKey(e.rule) !== ruleKey(rule)), { id: newId("e"), rule, text: describeRule(rule), source: source(about), ...(ongoing && { ongoing }) }];
-  for (const { rule, date } of x.dayRules) {
+  for (const { rule, date: named } of x.dayRules) {
     if (!isUsableRule(rule)) { note(describeRule(rule), false); continue; }
     if (date && date > s.productionDate) { saved.push(`Not saved: ${later}`); continue; }
     if (s.events.length + (s.running?.events.length ?? 0) >= LIMITS.events) { saved.push("Not saved: the demo already holds the maximum number of updates"); continue; }
+    const open = isEquipment(rule) && (rule.type !== "availability" || rule.unavailableTo >= 1440);
+    // An earlier day cannot change any more. Equipment that broke then is still broken now.
+    const earlier = named !== null && named < (s.running?.date ?? s.productionDate);
+    if (earlier && !open && rule.type !== "duration") { saved.push("Nothing to change: that day is over"); continue; }
+    const date = earlier && open ? null : named;
     const past = date !== null && date < s.productionDate;
     const forRunning = !!s.running && (at !== null ? date === null || past : past);
     if (forRunning && rule.type === "duration") { // how long something takes today is for learning, and does not move today's work
       reports.push({ target: rule.target, step: rule.step, actualMinutes: rule.minutes, extraMinutes: null, reason: null });
       continue;
     }
-    const open = isEquipment(rule) && (rule.type !== "availability" || rule.unavailableTo >= 1440);
     if (forRunning && at !== null) {
       const now: Rule = rule.type === "availability" ? { ...rule, unavailableFrom: Math.max(rule.unavailableFrom, at) } : rule;
       if (now.type === "availability" && now.unavailableTo <= now.unavailableFrom) { saved.push(`Nothing to change: ${describeRule(rule)} is already over`); continue; }

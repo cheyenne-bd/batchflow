@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { DAY_START, clock, label } from "@/lib/domain";
-import { currentSetup, describeProblem, movedTasks, ovenStatus, plannedDay, runningSetup, suggestionStatus, workingAt, type Day, type Outcome, type State, type Suggestion } from "@/lib/state";
+import { currentSetup, describeProblem, movedTasks, ovenStatus, plannedDay, planningDate, runningSetup, suggestionStatus, workingAt, type Day, type Outcome, type State, type Suggestion } from "@/lib/state";
 import { EXAMPLE } from "@/lib/tour";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
@@ -30,6 +30,13 @@ export function Production({ initial, openedAt, showNext, chatReady, voiceReady 
   const loaded = useRef(false);
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
+  // A page that is left open moves on when a new production day starts. Once only, in case this device's clock is wrong.
+  const newDay = planningDate(now) > state.productionDate && busy === null && !text ? planningDate(now) : null;
+  useEffect(() => {
+    if (!newDay || sessionStorage.getItem("batchflow-day") === newDay) return;
+    sessionStorage.setItem("batchflow-day", newDay);
+    location.reload();
+  }, [newDay]);
   // What moved stands out for a moment.
   useEffect(() => { const t = setTimeout(() => setMoved({ running: [], next: [] }), 8000); return () => clearTimeout(t); }, [moved.running, moved.next]);
 
@@ -53,7 +60,8 @@ export function Production({ initial, openedAt, showNext, chatReady, voiceReady 
   async function send(value: string) {
     const clean = value.trim();
     if (!clean || busy) return;
-    const history = messages.slice(1).filter((m) => !m.error).slice(-6).map(({ role, text }) => ({ role, text: text.slice(0, 1000) }));
+    // What was undone never happened, so it is left out together with its message.
+    const history = messages.slice(1).filter((m, i, all) => !m.error && !m.undone && !(m.role === "user" && (all[i + 1]?.undone || all[i + 1]?.error))).slice(-6).map(({ role, text }) => ({ role, text: text.slice(0, 1000) }));
     setMessages((m) => [...m, { role: "user", text: clean }]);
     setText("");
     setBusy("chat");
