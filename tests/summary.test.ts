@@ -12,18 +12,22 @@ describe("weekly summary", () => {
     expect(all.cause).toMatchObject({ target: "croissants", step: "proof" });
     expect(all.customers.find((c) => c.name === "Surf hotel")!.worst).toBe(15); // baking rules are part of the replay
     expect(all.customers.reduce((n, c) => n + c.days, 0)).toBe(all.atRisk);
+    expect(all.perDay.map((d) => d.late).reduce((a, b) => a + b)).toBe(all.atRisk);
+    expect(all.perDay).toHaveLength(7);
   });
   it("puts the change that protects most orders first", () => {
     expect(all.recommendations).toHaveLength(3);
-    expect(all.recommendations[0].title).toMatch(/Approve: Proofing croissants/);
-    expect(all.recommendations[0].effect).toMatch(/no orders would have been at risk, instead of 9/);
+    expect(all.recommendations[0].title).toMatch(/^Proofing croissants takes 140/);
+    expect(all.recommendations[0].knowledgeId).toBe(seed.knowledge.find((k) => k.status === "proposed")!.id);
+    expect(all.recommendations[0].compare!.rows.map((r) => r[1])).toEqual([9, 0]);
+    expect(all.recommendations[0].why).toMatch(/The plan allows 120 minutes/);
   });
   it("stops recommending what has been approved", () => {
     const id = seed.knowledge.find((k) => k.status === "proposed")!.id;
     const after = summarize(decide(seed, id, true).knowledge, seed.runs, week);
     expect(after.now).toBe(0);
     expect(after.atRisk).toBe(9); // the past does not change
-    expect(after.recommendations.some((r) => r.title.startsWith("Approve"))).toBe(false);
+    expect(after.recommendations.some((r) => r.knowledgeId)).toBe(false);
   });
   it("claims nothing without reports", () => {
     const quiet = summarize(seed.knowledge, [], week);

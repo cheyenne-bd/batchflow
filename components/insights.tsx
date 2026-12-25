@@ -1,51 +1,82 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { describeRule, label, type Source, type Step, type Target } from "@/lib/domain";
+import { useRef, useState, useTransition } from "react";
+import { describeRule, label, type KnowledgeItem, type Source, type Step, type Target } from "@/lib/domain";
 import { generateInsights, type State } from "@/lib/state";
-import type { Summary } from "@/lib/summary";
+import type { Comparison, Summary } from "@/lib/summary";
 import replay from "@/lib/synthetic/replay-result.json";
 import { post } from "./api";
 import { STEP_NAME } from "./gantt";
 
-function Pair({ title, before, after, unit }: { title: string; before: number; after: number; unit: string }) {
-  const max = Math.max(before, after, 1);
+function Pair({ title, rows, unit }: Comparison) {
+  const max = Math.max(...rows.map(([, v]) => v), 1);
   return (
     <div className="pair"><h3>{title}</h3>
-      {([["Starting knowledge", before, "was"], ["After learning", after, "now"]] as const).map(([name, v, c]) => (
-        <div key={name}><span>{name}</span><div className="meter"><i className={c} style={{ width: `${(v / max) * 100}%` }} /></div><strong>{v}{unit}</strong></div>
+      {rows.map(([name, v], i) => (
+        <div key={name}><span>{name}</span><div className="meter"><i className={i ? "now" : "was"} style={{ width: `${(v / max) * 100}%` }} /></div><strong>{v}{unit}</strong></div>
       ))}</div>
   );
 }
 
-function Messages({ sources = [] }: { sources?: Source[] }) {
+function Messages({ sources = [], title }: { sources?: Source[]; title?: string }) {
   if (!sources.length) return null;
   return (
-    <details className="sources"><summary>{sources.length === 1 ? "Original message" : `Original messages (${sources.length})`}</summary>
-      <ul>{sources.map((s, i) => <li key={i}><span>{s.about}</span> <q dir="auto">{s.text}</q></li>)}</ul></details>
+    <details className="sources"><summary>{title ?? (sources.length === 1 ? "Original message" : `Original messages (${sources.length})`)}</summary>
+      <ul>{sources.map((s, i) => <li key={i}><span>{shortDate(s.about)}{s.minutes !== undefined && `, ${s.minutes} min`}</span> <q dir="auto">{s.text}</q></li>)}</ul></details>
   );
+}
+
+/** Everything a baker needs to decide, next to the buttons. Reasons stay visible, because they may mean that a day was unusual. */
+function Decision({ item, busy, onDecide }: { item: KnowledgeItem; busy: boolean; onDecide: (item: KnowledgeItem, approve: boolean) => void }) {
+  const name = describeRule(item.rule, item.weekday);
+  const reasons = [...new Set((item.sources ?? []).flatMap((s) => s.reason ?? []))];
+  return <>
+    {reasons.length > 0 && <p>Reasons given: {reasons.join(", ")}.</p>}
+    <div className="actions">
+      <button className="primary" disabled={busy} onClick={() => onDecide(item, true)} aria-label={`Approve: ${name}`}>Approve</button>
+      <button disabled={busy} onClick={() => onDecide(item, false)} aria-label={`Reject: ${name}`}>Reject</button>
+    </div>
+    {item.sources?.length ? <Messages sources={item.sources} title={item.source === "repeated_reports" ? `What bakers reported (${item.sources.length})` : undefined} />
+      : item.evidence.length > 1 && <details className="sources"><summary>Evidence</summary><ul>{item.evidence.slice(1).map((e) => <li key={e}>{e}</li>)}</ul></details>}
+  </>;
 }
 
 const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const stepOf = (x: { target: Target; step: Step }) => `${label(x.target)}, ${STEP_NAME[x.step].toLowerCase()}`;
 
-function Week({ s }: { s: Summary }) {
+/** One mark for each order, one column for each day. */
+function Days({ s }: { s: Summary }) {
   return (
-    <section className="week"><h1>The week at a glance</h1>
-      <p className="dates">{shortDate(s.from)} to {shortDate(s.to)}, {s.days} production days. Estimated from the plans and what bakers reported.</p>
-      <p className="headline">{s.atRisk === 0 ? `None of the ${s.orders} orders was at risk of being late.` : `${s.atRisk} of ${s.orders} orders were at risk of being late.`}
-        {s.cause && ` The main cause was ${label(s.cause.target).toLowerCase()} taking longer to ${s.cause.step === "preheat" ? "heat up" : s.cause.step}: without that, ${s.cause.without === 0 ? "none" : `only ${s.cause.without}`} would have been.`}</p>
+    <figure className="days"><div role="img" aria-label={s.perDay.map((d) => `${shortDate(d.date)}: ${d.late} of ${d.orders} orders at risk`).join(". ")}>
+      {s.perDay.map((d) => <div key={d.date}>{Array.from({ length: d.orders }, (_, i) => <i key={i} className={i < d.late ? "late" : undefined} />)}<span>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}</span></div>)}
+    </div><figcaption>Each square is one order. <i className="late" /> At risk <i /> As planned</figcaption></figure>
+  );
+}
 
-      <h2>Recommendations</h2>
-      <ol className="advice">{s.recommendations.map((r) => <li key={r.title}><h3>{r.title}</h3><p>{r.why}</p><p><strong>{r.effect}</strong></p></li>)}</ol>
+function List({ title, empty, rows }: { title: string; empty: string; rows: { name: string; value: number; text: string }[] }) {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div><h2>{title}</h2>{rows.length === 0 ? <p>{empty}</p> : <ul>{rows.map((r) => (
+      <li key={r.name}><strong>{r.name}</strong><span>{r.text}</span><div className="meter" aria-hidden="true"><i className="now" style={{ width: `${(r.value / max) * 100}%` }} /></div></li>
+    ))}</ul>}</div>
+  );
+}
+
+function Week({ s, children }: { s: Summary; children: React.ReactNode }) {
+  return (
+    <section className="week"><div className="glance"><div><h1>The week at a glance</h1>
+      <p className="dates">{shortDate(s.from)} to {shortDate(s.to)}, estimated from plans and reports</p>
+      <p className="headline">{s.atRisk === 0 ? `None of the ${s.orders} orders was at risk of being late.` : `${s.atRisk} of ${s.orders} orders were at risk of being late.`}</p>
+      {s.cause && <p>Main cause: {label(s.cause.target).toLowerCase()} took longer to {s.cause.step === "preheat" ? "heat up" : s.cause.step}. Without that, {s.cause.without === 0 ? "none" : `only ${s.cause.without}`} would have been.</p>}
+      </div><Days s={s} /></div>
+
+      {children}
 
       <div className="answers">
-        <div><h2>Orders at risk</h2>
-          {s.customers.length === 0 ? <p>None this week.</p> : <ul>{s.customers.map((c) => <li key={c.name}><strong>{c.name}</strong><span>{c.days} of {s.days} days, up to {c.worst} min late</span></li>)}</ul>}</div>
-        <div><h2>Steps that ran over</h2>
-          {s.overruns.length === 0 ? <p>None reported this week.</p> : <ul>{s.overruns.map((o) => <li key={stepOf(o)}><strong>{stepOf(o)}</strong><span>{o.extra} min over on average, reported on {o.days} of {s.days} days</span></li>)}</ul>}</div>
-        <div><h2>Bottlenecks</h2>
-          <ul>{s.full.map((f) => <li key={f.name}><strong>{f.name}</strong><span>Fully used for {f.minutes} min a day</span></li>)}</ul></div>
+        <List title="Orders at risk" empty="None this week." rows={s.customers.map((c) => ({ name: c.name, value: c.days, text: `${c.days} of ${s.days} days, up to ${c.worst} min late` }))} />
+        <List title="Steps that ran over" empty="None reported this week." rows={s.overruns.map((o) => ({ name: stepOf(o), value: o.extra, text: `+${o.extra} min, ${o.days} of ${s.days} days` }))} />
+        <List title="Bottlenecks" empty="None this week." rows={s.full.map((f) => ({ name: f.name, value: f.minutes, text: `Full ${f.minutes} min a day` }))} />
       </div>
       <details className="sources"><summary>How this is worked out</summary>
         <p>Bakers do not record start, finish or delivery times, so these are estimates. Orders at risk come from playing the reported delays through each day&apos;s plan, assuming that everything else went to plan. Bottlenecks show how long all of something was in use at once, according to the plans. Each recommendation about late orders was tested by planning the same week again. All data is synthetic.</p></details>
@@ -59,26 +90,44 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
   const [refreshing, startRefresh] = useTransition();
   const busy = saving || refreshing;
   const [error, setError] = useState<string | null>(null);
-  async function decide(id: string, approve: boolean) {
+  const [decided, setDecided] = useState<string | null>(null);
+  const status = useRef<HTMLDivElement>(null);
+  async function decide(item: KnowledgeItem, approve: boolean) {
     setSaving(true); setError(null);
-    try { await post("/api/knowledge", { id, approve }); startRefresh(() => router.refresh()); } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
+    try {
+      await post("/api/knowledge", { id: item.id, approve });
+      setDecided(`${approve ? "Approved" : "Rejected"}: ${describeRule(item.rule, item.weekday)}.`);
+      startRefresh(() => router.refresh());
+      status.current?.focus(); // the buttons are about to disappear
+    } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   }
   const pending = state.knowledge.filter((k) => k.status === "proposed");
+  const advised = new Set(summary.recommendations.map((r) => r.knowledgeId));
+  const others = pending.filter((k) => !advised.has(k.id));
   const learned = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile");
   const starting = state.knowledge.filter((k) => k.status === "approved" && k.source === "starting_profile");
+  const notInPlan = learned.map((k) => describeRule(k.rule, k.weekday)).filter((t) => state.changes.includes(t));
   const lasting = state.notes.filter((n) => n.lasting);
   return (
     <div className="insights">
-      <Week s={summary} />
-      <section><h2>Waiting for your approval</h2>
+      <Week s={summary}>
+        <h2>Recommendations</h2>
         {error && <p className="alert" role="alert">{error}</p>}
-        {pending.length === 0 && <p className="empty">Nothing is waiting. Suggestions appear after repeated reports, or when you say that something is always true.</p>}
-        {pending.map((k) => (
-          <article key={k.id}><div><h3>{describeRule(k.rule, k.weekday)}</h3><ul>{k.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul><Messages sources={k.sources} /></div>
-            <div className="actions"><button className="primary" disabled={busy} onClick={() => decide(k.id, true)}>Approve</button><button disabled={busy} onClick={() => decide(k.id, false)}>Reject</button></div></article>
-        ))}
-        {state.changes.length > 0 && <p role="status"><strong>Approved changes take effect when you select Update plan on the Production screen.</strong></p>}
-      </section>
+        <div className="decided" role="status" ref={status} tabIndex={-1}>
+          {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet. <Link href="/">Go to Production to update the plan</Link></>}</p>}
+        </div>
+        <div className="advice">{summary.recommendations.map((r) => {
+          const item = pending.find((k) => k.id === r.knowledgeId);
+          return (
+            <article key={r.title} className={item ? "decide" : undefined}>
+              <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision item={item} busy={busy} onDecide={decide} />}</div>
+              {r.compare && <Pair {...r.compare} />}
+            </article>
+          );
+        })}</div>
+        {others.length > 0 && <><h2>Also waiting for your approval</h2>
+          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
+      </Week>
 
       <section><h2>Learned so far</h2>
         {learned.length === 0 && <p className="empty">Nothing has been approved yet.</p>}
@@ -104,9 +153,9 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
       <section className="proof"><h2>Does learning improve the plan?</h2>
         <p>A replay on synthetic data. BatchFlow learned from the baker messages of days 1–10, then planned days 11–14 with and without that knowledge. The simulated bakery has two slow steps that BatchFlow was never told about.</p>
         <div className="pairs">
-          <Pair title={`Late orders, out of ${replay.totalOrders}`} before={replay.before.lateOrders} after={replay.after.lateOrders} unit="" />
-          <Pair title="Average error on the two slow steps" before={replay.before.durationError} after={replay.after.durationError} unit=" min" />
-          <Pair title="Average error in finish time, all batches" before={replay.before.finishError} after={replay.after.finishError} unit=" min" />
+          <Pair title={`Late orders, out of ${replay.totalOrders}`} rows={[["Starting knowledge", replay.before.lateOrders], ["After learning", replay.after.lateOrders]]} unit="" />
+          <Pair title="Average error on the two slow steps" rows={[["Starting knowledge", replay.before.durationError], ["After learning", replay.after.durationError]]} unit=" min" />
+          <Pair title="Average error in finish time, all batches" rows={[["Starting knowledge", replay.before.finishError], ["After learning", replay.after.finishError]]} unit=" min" />
         </div>
         <p>It learned: {replay.learned.join("; ")}. {replay.extraction === "labels"
           ? "This run used the generator's own labels for the messages, so it tests learning and planning, not how well the language model reads."

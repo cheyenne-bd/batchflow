@@ -6,15 +6,22 @@ export interface PlannedDay { date: string; orders: Order[]; plan: Plan; events:
   /** What was approved that day. Sample days used the starting profile. */
   knowledge?: KnowledgeItem[];
 }
-export interface Recommendation { title: string; why: string; effect: string }
+/** Two figures to compare, drawn as bars. */
+export interface Comparison { title: string; unit: string; rows: [name: string, value: number][] }
+export interface Recommendation {
+  title: string; why: string; compare: Comparison | null;
+  /** The suggestion that can be approved right here. */
+  knowledgeId?: string;
+}
 export interface Summary {
   from: string; to: string; days: number; orders: number;
   atRisk: number;
+  perDay: { date: string; orders: number; late: number }[];
   /** The reported step without which the fewest orders would have been at risk. */
   cause: { target: Target; step: Step; without: number } | null;
   customers: { name: string; days: number; worst: number }[];
   full: { name: string; minutes: number }[];
-  overruns: { target: Target; step: Step; days: number; extra: number }[];
+  overruns: { target: Target; step: Step; days: number; extra: number; planned: number }[];
   /** Orders at risk if the same week were planned with what is approved now. */
   now: number;
   recommendations: Recommendation[];
@@ -60,7 +67,8 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
     if (overruns.some((o) => sameStep(o, r))) continue;
     const same = reports.filter((x) => sameStep(x, r));
     const extra = Math.round(same.reduce((n, x) => n + x.minutes - x.planned, 0) / same.length);
-    if (extra > 0) overruns.push({ target: r.target, step: r.step, days: same.length, extra });
+    const planned = Math.round(same.reduce((n, x) => n + x.planned, 0) / same.length);
+    if (extra > 0) overruns.push({ target: r.target, step: r.step, days: same.length, extra, planned });
   }
   overruns.sort((a, b) => b.days * b.extra - a.days * a.extra);
   const causes = overruns.map((o) => ({ target: o.target, step: o.step, without: count(asPlanned(reports.filter((r) => !sameStep(r, o)))) })).sort((a, b) => a.without - b.without);
@@ -87,21 +95,26 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
     return late(d, generateProductionPlan({ date: d.date, orders: d.orders, setup }), setup, reports);
   }));
   const now = replanned(knowledge);
-  const change = (after: number) => `If this week had been planned with it, ${after === 0 ? "no orders" : `${after} orders`} would have been at risk, instead of ${now}.`;
+  const compare = (name: string, after: number): Comparison => ({ title: `Orders at risk this week, out of ${orders}`, unit: "", rows: [["Without this change", now], [name, after]] });
+  const allowed = (r: { target: Target; step: Step }) => resolveSetup(knowledge, [], to).duration(r.target, r.step);
 
   const approvals = knowledge.filter((k) => k.status === "proposed" && k.rule.type === "duration")
     .map((k) => ({ k, after: replanned(knowledge.map((x) => (x.id === k.id ? { ...x, status: "approved" as const } : x))) }))
     .filter((a) => a.after < now).sort((a, b) => a.after - b.after)
-    .map(({ k, after }): Recommendation => ({ title: `Approve: ${describeRule(k.rule, k.weekday)}`, why: `${k.evidence[0]}. You can approve it below.`, effect: change(after) }));
+    .map(({ k, after }): Recommendation => ({
+      title: describeRule(k.rule, k.weekday), knowledgeId: k.id, compare: compare("With this change", after),
+      why: `${k.rule.type === "duration" ? `The plan allows ${allowed(k.rule)} minutes. ` : ""}${k.evidence[0]}.`,
+    }));
 
   const units = EQUIPMENT.map(([s, name]) => ({ name, after: now ? replanned(knowledge, s) : 0 }));
   const best = [...units].sort((a, b) => a.after - b.after)[0];
   const worth = now > 0 && best.after <= now / 2;
-  const range = [...new Set([best.after, Math.max(...units.map((u) => u.after))])].join("–");
+  const saved = now - best.after;
   const equipment: Recommendation = worth
-    ? { title: `Consider one more ${best.name}`, why: "This is where extra capacity would have helped most.", effect: change(best.after) }
-    : { title: "Hold off on new equipment", why: "Late orders were not caused by a lack of it. Tested with one more mixer, worktable, proofing place and oven deck.",
-        effect: now ? `${range} of ${orders} orders would still have been at risk, compared with ${now} now.` : `With what is approved now, none of this week's ${orders} orders would have been at risk.` };
+    ? { title: `Consider one more ${best.name}`, why: "This is where extra capacity would have helped most.", compare: compare("With one more", best.after) }
+    : { title: "Hold off on new equipment", compare: now ? compare("With the best addition", best.after) : null,
+        why: now ? `One more mixer, worktable, proofing place or oven deck would have saved ${saved === 0 ? "none" : saved === 1 ? "only 1" : `at most ${saved}`} of these orders.`
+          : `With what is approved now, none of this week's ${orders} orders would have been at risk.` };
 
   // Steps the plan already allows for still cost time every day.
   const checks = overruns.filter((o) => o.days >= 3 && o.extra >= 10 && knowledge.some((k) => k.status === "approved" && k.rule.type === "duration" && sameStep(k.rule, o)))
@@ -109,10 +122,10 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
       const name = label(o.target).toLowerCase();
       return {
         title: o.step === "preheat" ? `Have ${name} checked` : `Find out why ${name} need longer to ${o.step}`,
-        why: `Reported ${o.extra} min slower than first planned, on average, on ${o.days} of ${week.length} days.`,
-        effect: "The plan now allows for this, so fixing it would save time but not prevent late orders.",
+        why: `Slower on ${o.days} of ${week.length} days. The plan already allows for this, so fixing it saves time but does not prevent late orders.`,
+        compare: { title: o.step === "preheat" ? "Time to heat up" : `Time to ${o.step}`, unit: " min", rows: [["First planned", o.planned], ["Reported, on average", o.planned + o.extra]] },
       };
     });
   const recommendations = [...approvals, ...(worth ? [equipment] : []), ...checks, ...(worth ? [] : [equipment])].slice(0, 3);
-  return { from, to, days: week.length, orders, atRisk, cause, customers: [...customers.values()].sort((a, b) => b.days - a.days || b.worst - a.worst), full, overruns: overruns.slice(0, 3), now, recommendations };
+  return { from, to, days: week.length, orders, atRisk, perDay: week.map((d, i) => ({ date: d.date, orders: d.orders.length, late: happened[i].length })), cause, customers: [...customers.values()].sort((a, b) => b.days - a.days || b.worst - a.worst), full, overruns: overruns.slice(0, 3), now, recommendations };
 }

@@ -39,7 +39,7 @@ You get your own copy of the bakery, without signing up, so nobody else can chan
 
 ## What it learns
 
-![A suggestion to change croissant proofing to 140 minutes, with the reports and original messages behind it and buttons to approve or reject](docs/images/insights.png)
+![A suggestion to change croissant proofing to 140 minutes, with approve and reject buttons, its effect on late orders, and what bakers reported](docs/images/insights.png)
 
 | The baker says | BatchFlow does |
 | --- | --- |
@@ -53,9 +53,9 @@ Every suggestion shows its evidence, including the original messages, and nothin
 
 ## What a manager sees
 
-The Insights screen opens with the past week: which orders were at risk, what caused it, where capacity ran out, and three recommendations. Recommendations about late orders are tested by planning the same week again with one change at a time. In the sample week, 9 of 26 orders were at risk. One more mixer, worktable or oven deck would have left 8 or 9. Planning the right proofing time for croissants would have left none.
+The Insights screen opens with the past week: which orders were at risk, what caused it, where capacity ran out, and three recommendations. A suggested duration can be approved right there. Recommendations about late orders are tested by planning the same week again with one change at a time. In the sample week, 9 of 26 orders were at risk. One more mixer, worktable or oven deck would have left 8 or 9. Planning the right proofing time for croissants would have left none.
 
-![The week at a glance: orders at risk, the main cause, and three recommendations](docs/images/week.png)
+![The week at a glance: orders at risk on each day, the main cause, and three recommendations with their effect](docs/images/week.png)
 
 Bakers do not record start or delivery times, so the screen says that these are estimates and shows no figures that nobody measured.
 

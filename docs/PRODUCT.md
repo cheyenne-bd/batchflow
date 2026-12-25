@@ -45,6 +45,7 @@ The plan never changes on its own.
 
 - Orders at risk: the reported delays are played through the plans that were used. Steps without a report are assumed to have gone to plan.
 - Bottlenecks: how long all units of a station, or all bakers, were in use at once, according to the plans.
+- Suggestions are approved or rejected where they are recommended, next to their expected effect, any reasons bakers gave, and the original messages. Suggestions that are not among the three recommendations follow directly below.
 - Recommendations: approve a suggested duration, add capacity or hold off, or look into a step that keeps running over. Effects on late orders come from planning the same week again with that one change. This uses the same week's reports, so it explains the past and is not a forecast.
 - No figures for things that nobody records, such as actual delivery times, waste, cost or output per hour.
 - The sample days are recreated from the sample data. A visitor's own finished days are stored, up to seven.
