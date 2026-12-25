@@ -1,6 +1,6 @@
 # BatchFlow
 
-**Bakery production planning that learns from the bakers' own words.**
+**Adaptive production intelligence: bakery planning that learns from the bakers' own words.**
 
 [**Open the live demo**](https://batchflow-bakeryvenao.vercel.app) | [Product definition](docs/PRODUCT.md)
 
@@ -25,7 +25,7 @@ flowchart LR
   F --> A
 ```
 
-The bakery is modelled on a real one in Playa Venao, Panama. **All data is synthetic.**
+BatchFlow is the product. The demo shows it at one customer, The Bakery Factory, modelled on a real bakery in Playa Venao, Panama. **All data is synthetic.**
 
 ## Try it in two minutes
 

@@ -4,7 +4,7 @@ An AI production manager that learns how one bakery works. The baker sends order
 
 **Principle:** the system works for the baker, not the other way around. No forms, and no start/finish buttons.
 
-The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
+BatchFlow is the product, and leads the branding. The Bakery Factory is the demo customer, modelled on a real bakery in Playa Venao, Panama. All data is synthetic.
 
 ## Screens
 
