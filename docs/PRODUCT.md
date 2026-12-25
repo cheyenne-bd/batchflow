@@ -8,7 +8,7 @@ BatchFlow is the product, and leads the branding. The Bakery Factory is the demo
 
 **Status:** a proof of capability, and part of a larger system for a real bakery. It covers one question: can what bakers say become knowledge that improves the plan? This document describes only what is built.
 
-**Value for the business:** more output and fewer late orders from the same people and ovens, and knowledge that stays when a baker leaves. The [business case](../README.md#the-business-case) is in the README.
+**Value for the business:** more output and fewer late orders from the same people and ovens, and knowledge that stays when a baker leaves. The [business opportunity](../README.md#the-business-opportunity) is in the README.
 
 ## Screens
 
@@ -97,7 +97,7 @@ One LLM call per message, in `processMessage`, after one speech-to-text call if 
 
 Accounts, onboarding, product and resource screens, inventory, demand forecasting, multiple bakeries, automatic replanning, execution tracking.
 
-Recipes and techniques are not stored, and there is no export. What comes next is in the [README](../README.md#what-comes-next).
+Recipes and techniques are not stored, and there is no export. What comes next is in the [README](../README.md#whats-next).
 
 ## Done when
 
