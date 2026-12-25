@@ -69,7 +69,7 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
     const style = { left: `${pct(b.start)}%`, width: `calc(${pct(b.end) - pct(b.start)}% - 2px)` };
     if (!batch) return <div key={b.id} className={className} style={style} title={steps}><span>{name(b)}</span></div>;
     return (
-      <button key={b.id} className={className} style={style} aria-pressed={batch.id === active} title={steps}
+      <button key={b.id} data-tour={`batch-${batch.id}${b.tasks[0].step === "proof" ? ` ${batch.product}-proof` : ""}`} className={className} style={style} aria-pressed={batch.id === active} title={steps}
         aria-label={`${batch.quantity} ${label(batch.product).toLowerCase()}, ${steps}${late(batch.id) ? ", late" : ""}`}
         onClick={() => setSelected(batch.id === active ? null : batch.id)}>
         <span>{name(b)}</span>
@@ -77,7 +77,7 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
     );
   };
   const row = (id: string, title: string, items: Block[], kind: (b: Block) => string) => (
-    <div className={`row ${id}`} key={id}>
+    <div className={`row ${id}`} data-tour={`row-${id}`} key={id}>
       <div className="name">{title}</div>
       <div className="track">
         {items.length === 0 && <div className="lane idle">Nothing planned</div>}

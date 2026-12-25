@@ -96,6 +96,17 @@ One LLM call per message, in `processMessage`, after one speech-to-text call if 
 - Voice messages of up to a minute are turned into text by OpenAI and then handled like typed ones. The baker can send at once or check the text first. The app does not store recordings. They have their own daily limit per IP address, and count towards the same spending cap.
 - Message limit per IP address, because a cookie is easy to clear, plus a total daily spending cap shared by all visitors. When the cap is reached, chat pauses and the rest stays viewable.
 
+## Guided tour
+
+Four steps in about two minutes: an order, a broken oven, a lesson, and what it means for the business. It starts only when the visitor asks.
+
+- The visitor does everything with the normal controls. The tour writes example messages but never sends, approves or replans.
+- A step ends when the bakery's data shows that the action worked: the order is in the plan, the plan respects the broken oven, the lesson is approved and planned. Numbers in the tour are read from the plan, the summary and the replay result.
+- If the plan shows delays, the tour says so, also when they appear because the learned time is longer.
+- If chat fails or reaches its limit, the visitor can try again or skip to the lesson, which does not need the language model.
+- If the copy has already changed, the tour offers to restore the sample data and never does it silently. Leaving the tour keeps everything.
+- Progress is kept in the browser tab. There is no server or database part.
+
 ## Out of scope
 
 Accounts, onboarding, product and resource screens, inventory, demand forecasting, multiple bakeries, automatic replanning, execution tracking.

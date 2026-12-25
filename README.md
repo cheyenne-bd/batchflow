@@ -45,14 +45,16 @@ It also changed the design. The first version treated a day without a report as 
 
 ## Try the live demo
 
-It takes two minutes, without signing up. You get your own copy of the bakery.
+Open the [demo](https://batchflow-bakeryvenao.vercel.app) and select **Take the 2-minute tour**. There is no sign-up, and you get your own copy of the bakery.
 
-1. Open the [demo](https://batchflow-bakeryvenao.vercel.app) and send or say: `The beach restaurant needs 40 sourdough and 40 croissants by 7:00`.
-2. Select **Update plan**. The plan changes only when you ask.
-3. Send `Oven 2 is broken`. BatchFlow says how many tasks this affects. Update the plan again.
-4. Open **Insights** and approve the croissant suggestion. It moves to what BatchFlow has learned, and you see what it changes. Update the plan, and proofing is longer.
+You do everything yourself, with the real language model and planner:
 
-**Reset demo** restores the sample data.
+1. Turn a restaurant's message into a production plan.
+2. Report a broken oven and replan.
+3. Approve what BatchFlow learned from the bakers, and see the plan change.
+4. See what it means for the business, and how the learning was tested.
+
+To explore on your own, type or say what a baker would, such as `The croissants needed another 30 minutes of proofing today`. **Reset demo** restores the sample data.
 
 ## How it works
 
@@ -86,6 +88,7 @@ Built with Next.js, TypeScript, the OpenAI Responses API with Structured Outputs
 | [`lib/summary.ts`](lib/summary.ts) | Weekly summary and recommendations |
 | [`lib/agent.ts`](lib/agent.ts), [`lib/voice.ts`](lib/voice.ts) | Understanding messages, and turning speech into text |
 | [`lib/synthetic/`](lib/synthetic) | Simulated bakery and replay |
+| [`lib/tour.ts`](lib/tour.ts) | Guided tour |
 | [`components/`](components), [`app/`](app) | Screens and API |
 
 </details>
@@ -131,7 +134,7 @@ npm run dev
 The plan and insights work without any settings, with data kept in memory. Chat and voice need the `OPENAI_` settings in `.env.local`.
 
 ```bash
-npm test                   # engine, learning, summary, storage, voice limits and plan view
+npm test                   # engine, learning, summary, storage, voice limits, plan view and tour
 npm run replay -- --llm    # repeat the experiment above with the real model
 ```
 

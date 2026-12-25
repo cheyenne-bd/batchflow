@@ -8,6 +8,7 @@ import type { Comparison, Summary } from "@/lib/summary";
 import replay from "@/lib/synthetic/replay-result.json";
 import { post } from "./api";
 import { STEP_NAME } from "./gantt";
+import { TourGuide, useTour } from "./tour";
 
 function Pair({ title, rows, unit }: Comparison) {
   const max = Math.max(...rows.map(([, v]) => v), 1);
@@ -19,10 +20,10 @@ function Pair({ title, rows, unit }: Comparison) {
   );
 }
 
-function Messages({ sources = [], title }: { sources?: Source[]; title?: string }) {
+function Messages({ sources = [], title, open }: { sources?: Source[]; title?: string; open?: boolean }) {
   if (!sources.length) return null;
   return (
-    <details className="sources"><summary>{title ?? (sources.length === 1 ? "Original message" : `Original messages (${sources.length})`)}</summary>
+    <details className="sources" open={open}><summary>{title ?? (sources.length === 1 ? "Original message" : `Original messages (${sources.length})`)}</summary>
       <ul>{sources.map((s, i) => <li key={i}><span>{shortDate(s.about)}{s.minutes !== undefined && `, ${s.minutes} min`}</span> <q dir="auto">{s.text}</q></li>)}</ul></details>
   );
 }
@@ -30,14 +31,15 @@ function Messages({ sources = [], title }: { sources?: Source[]; title?: string 
 /** Everything a baker needs to decide, next to the buttons. Reasons stay visible, because they may mean that a day was unusual. */
 function Decision({ item, busy, onDecide }: { item: KnowledgeItem; busy: boolean; onDecide: (item: KnowledgeItem, approve: boolean) => void }) {
   const name = describeRule(item.rule, item.weekday);
+  const touring = useTour()?.phase === "approve"; // the evidence is part of the story
   const reasons = [...new Set((item.sources ?? []).flatMap((s) => s.reason ?? []))];
   return <>
     {reasons.length > 0 && <p>Reasons given: {reasons.join(", ")}.</p>}
     <div className="actions">
-      <button className="primary" disabled={busy} onClick={() => onDecide(item, true)} aria-label={`Approve: ${name}`}>Approve</button>
+      <button className="primary" data-tour={`approve-${item.id}`} disabled={busy} onClick={() => onDecide(item, true)} aria-label={`Approve: ${name}`}>Approve</button>
       <button disabled={busy} onClick={() => onDecide(item, false)} aria-label={`Reject: ${name}`}>Reject</button>
     </div>
-    {item.sources?.length ? <Messages sources={item.sources} title={item.source === "repeated_reports" ? `What bakers reported (${item.sources.length})` : undefined} />
+    {item.sources?.length ? <Messages sources={item.sources} open={touring && item.source === "repeated_reports"} title={item.source === "repeated_reports" ? `What bakers reported (${item.sources.length})` : undefined} />
       : item.evidence.length > 1 && <details className="sources"><summary>Evidence</summary><ul>{item.evidence.slice(1).map((e) => <li key={e}>{e}</li>)}</ul></details>}
   </>;
 }
@@ -133,29 +135,30 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
   const others = pending.filter((k) => !advised.has(k.id));
   const waiting = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile" && state.changes.includes(describeRule(k.rule, k.weekday)));
   const notInPlan = waiting.map((k) => describeRule(k.rule, k.weekday));
-  return (
+  return <>
+    <TourGuide state={state} screen="insights" summary={summary} />
     <div className="insights">
       <section className="week"><Glance s={summary} />
         <div className="loop"><div><h2>Recommendations</h2>
         {error && <p className="alert" role="alert">{error}</p>}
         <div className="decided" role="status" ref={status} tabIndex={-1}>
-          {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet. <Link href="/">Go to Production to update the plan</Link></>}</p>}
+          {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet. <Link href="/" data-tour="to-production">Go to Production to update the plan</Link></>}</p>}
         </div>
         <div className="advice">{summary.recommendations.map((r) => {
           const item = pending.find((k) => k.id === r.knowledgeId);
           return (
-            <article key={r.title} className={item ? "decide" : undefined}>
+            <article key={r.title} data-tour={item ? `lesson-${item.id}` : r.equipment ? "equipment" : undefined} className={item ? "decide" : undefined}>
               <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision item={item} busy={busy} onDecide={decide} />}</div>
               {r.compare && <Pair {...r.compare} />}
             </article>
           );
         })}</div>
         {others.length > 0 && <><h2>Also waiting for your approval</h2>
-          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
+          <div className="advice">{others.map((k) => <article key={k.id} data-tour={`lesson-${k.id}`} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
         </div><Learned state={state} summary={summary} notInPlan={new Set(waiting.map((k) => k.id))} /></div>
       </section>
 
-      <section className="proof"><h2>Does learning improve the plan?</h2>
+      <section className="proof" data-tour="evidence"><h2>Does learning improve the plan?</h2>
         <p>A replay on synthetic data. BatchFlow learned from the baker messages of days 1–10, then planned days 11–14 with and without that knowledge. The simulated bakery has two slow steps that BatchFlow was never told about.</p>
         <div className="pairs">
           <Pair title={`Late orders, out of ${replay.totalOrders}`} rows={[["Starting knowledge", replay.before.lateOrders], ["After learning", replay.after.lateOrders]]} unit="" />
@@ -183,5 +186,5 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
         })}</div>
       </section>
     </div>
-  );
+  </>;
 }

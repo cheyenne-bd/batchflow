@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { post } from "./api";
 import { Clock } from "./clock";
+import { resetBakery, setTour, useTour } from "./tour";
 import { Wheat } from "./wheat";
 
 /** BatchFlow is the product. This is the business that the demo plans for. */
@@ -12,13 +12,12 @@ const CUSTOMER = { name: "The Bakery Factory", place: "Playa Venao, Panama" };
 export function Nav() {
   const path = usePathname();
   const [busy, setBusy] = useState(false);
+  const tour = useTour();
   async function reset() {
     if (!confirm("Undo your changes and restore the sample data?")) return;
     setBusy(true);
     try {
-      await post("/api/reset");
-      sessionStorage.removeItem("batchflow-chat");
-      location.reload();
+      await resetBakery(null);
     } catch (e) { alert((e as Error).message); setBusy(false); }
   }
   return (
@@ -31,8 +30,9 @@ export function Nav() {
       <Clock />
       <Wheat />
       <nav aria-label="Main">
-        <Link href="/" aria-current={path === "/" ? "page" : undefined}>Production</Link>
-        <Link href="/insights" aria-current={path === "/insights" ? "page" : undefined}>Insights</Link>
+        <Link href="/" data-tour="nav-production" aria-current={path === "/" ? "page" : undefined}>Production</Link>
+        <Link href="/insights" data-tour="nav-insights" aria-current={path === "/insights" ? "page" : undefined}>Insights</Link>
+        {!tour && <button className="take-tour" onClick={() => setTour({ phase: "welcome" })}>Take the 2-minute tour</button>}
         <button onClick={reset} disabled={busy}>{busy ? "Resetting…" : "Reset demo"}</button>
       </nav>
     </header>
