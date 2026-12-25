@@ -38,7 +38,7 @@ export function proposeFromRuns(runs: Run[], current: (target: Target, step: Ste
     const item: KnowledgeItem = {
       id: "", rule: { type: "duration", target, step, minutes }, weekday: null, status: "proposed", source: "repeated_reports",
       evidence: [
-        `Reported on ${reports.length} of the last ${last.length} production days`,
+        `Reported by bakers on ${reports.length} of the last ${last.length} production days`,
         ...reports.map((r) => {
           const reason = r.sources?.at(-1)?.reason;
           return `${r.date}: ${r.minutes} min, planned ${r.planned}${reason ? `. Reason given: ${reason}` : ""}`;

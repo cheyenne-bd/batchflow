@@ -98,3 +98,6 @@ a.button{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px
 .msg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.msg-actions button,.msg-actions a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--edge);background:var(--white);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none}.decided .msg-actions{margin:0}
 article p.when{font-size:14px;color:var(--soft);margin-top:8px}
 @media(max-width:760px){.days-switch{width:100%}.days-switch button{flex:1}}
+.status>div{border-radius:8px}.status .changed{margin:-4px -10px;padding:4px 10px;background:var(--white);box-shadow:0 0 0 2px #e08a2e}.status s{font-weight:400;color:var(--soft);margin-inline-end:2px}
+.pattern{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}.pattern strong{font-size:18px;line-height:1.3}.pattern span{display:flex;gap:4px}.pattern i{width:16px;height:16px;border-radius:4px;background:#fff8ea;box-shadow:inset 0 0 0 1.5px var(--edge)}.pattern i.yes{background:var(--crust);box-shadow:none}
+.tour-dialog>.quiet+.quiet{margin-inline-start:14px}

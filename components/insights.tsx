@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { describeRule, label, type KnowledgeItem, type Source, type Step, type Target } from "@/lib/domain";
+import { describeRule, label, type KnowledgeItem, type Run, type Source, type Step, type Target } from "@/lib/domain";
 import { generateInsights, type State } from "@/lib/state";
 import type { Comparison, Summary } from "@/lib/summary";
 import replay from "@/lib/synthetic/replay-result.json";
@@ -29,11 +29,21 @@ function Messages({ sources = [], title, open }: { sources?: Source[]; title?: s
 }
 
 /** Everything a baker needs to decide, next to the buttons. Reasons stay visible, because they may mean that a day was unusual. */
-function Decision({ item, from, busy, onDecide }: { item: KnowledgeItem; from: string; busy: boolean; onDecide: (item: KnowledgeItem, approve: boolean) => void }) {
+/** One mark for each production day. What sets a pattern apart from a single message. */
+function Pattern({ item, runs }: { item: KnowledgeItem; runs: Run[] }) {
+  const { rule } = item;
+  if (item.source !== "repeated_reports" || rule.type !== "duration") return null;
+  const last = runs.filter((r) => r.target === rule.target && r.step === rule.step).sort((a, b) => a.date.localeCompare(b.date)).slice(-10);
+  return <div className="pattern"><strong>{item.evidence[0]}</strong>
+    {item.evidence[0].includes(` ${last.filter((r) => r.reported).length} of the last ${last.length} `) && <span aria-hidden="true">{last.map((r) => <i key={r.date} className={r.reported ? "yes" : undefined} title={`${shortDate(r.date)}: ${r.reported ? `${r.minutes} min reported` : "no report"}`} />)}</span>}</div>;
+}
+
+function Decision({ item, runs, from, busy, onDecide }: { item: KnowledgeItem; runs: Run[]; from: string; busy: boolean; onDecide: (item: KnowledgeItem, approve: boolean) => void }) {
   const name = describeRule(item.rule, item.weekday);
   const touring = useTour()?.phase === "approve"; // the evidence is part of the story
   const reasons = [...new Set((item.sources ?? []).flatMap((s) => s.reason ?? []))];
   return <>
+    <Pattern item={item} runs={runs} />
     {reasons.length > 0 && <p>Reasons given: {reasons.join(", ")}.</p>}
     <div className="actions">
       <button className="primary" data-tour={`approve-${item.id}`} disabled={busy} onClick={() => onDecide(item, true)} aria-label={`Approve: ${name}`}>Approve</button>
@@ -148,19 +158,19 @@ export function Insights({ state, from, summary }: { state: State; from: string;
         {error && <p className="alert" role="alert">{error}</p>}
         <div className="decided" role="status" ref={status} tabIndex={-1}>
           {decided && <><p><strong>{decided.text}</strong>{decided.approved && ` It is in ${from}'s plan, and in every plan after it.`}</p>
-            <div className="msg-actions">{decided.approved && <Link href="/?day=next">See the plan</Link>}{decided.undo && decided.undo === state.undo?.id && <button disabled={busy} onClick={() => undo(decided.undo!)}>Undo</button>}</div></>}
+            <div className="msg-actions">{decided.approved && <Link href="/?day=next" data-tour="see-plan">See the plan</Link>}{decided.undo && decided.undo === state.undo?.id && <button disabled={busy} onClick={() => undo(decided.undo!)}>Undo</button>}</div></>}
         </div>
         <div className="advice">{summary.recommendations.map((r) => {
           const item = pending.find((k) => k.id === r.knowledgeId);
           return (
             <article key={r.title} className={item ? "decide" : undefined}>
-              <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision item={item} from={from} busy={busy} onDecide={decide} />}</div>
+              <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision runs={state.runs} item={item} from={from} busy={busy} onDecide={decide} />}</div>
               {r.compare && <Pair {...r.compare} />}
             </article>
           );
         })}</div>
         {others.length > 0 && <><h2>Also waiting for your approval</h2>
-          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} from={from} busy={busy} onDecide={decide} /></div></article>)}</div></>}
+          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3>{k.source !== "repeated_reports" && <p>{k.evidence[0]}.</p>}<Decision runs={state.runs} item={k} from={from} busy={busy} onDecide={decide} /></div></article>)}</div></>}
         </div><Learned state={state} summary={summary} /></div>
       </section>
 

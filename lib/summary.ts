@@ -116,7 +116,7 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
     .filter((a) => a.after < now).sort((a, b) => a.after - b.after)
     .map(({ k, after }): Recommendation => ({
       title: describeRule(k.rule, k.weekday), knowledgeId: k.id, compare: compare("With this change", after),
-      why: `${k.rule.type === "duration" ? `The plan allows ${allowed(k.rule)} minutes. ` : ""}${k.evidence[0]}.`,
+      why: `${k.rule.type === "duration" ? `The plan allows ${allowed(k.rule)} minutes.` : ""}${k.source === "repeated_reports" ? "" : ` ${k.evidence[0]}.`}`,
     }));
 
   // Late orders look like a lack of ovens or people. Adding equipment to the same week shows whether that is the reason.

@@ -12,7 +12,7 @@ BatchFlow is the product, and leads the branding. The Bakery Factory is the demo
 
 ## Screens
 
-1. **Production:** While work is under way there are two plans, **Today** and **Tomorrow**; otherwise only the next one. Each has a status row (deliveries on time or not, customer orders, available ovens) above a Gantt chart with a row for each baker, the proofing area and each oven, plus deliveries. Today has a line at the current time. What has just moved stands out for a few seconds, and selecting a batch follows it between stations. Beside it: AI chat, typed or spoken, where each reply says which plan changed, whether every order is on time, and offers `Undo`.
+1. **Production:** While work is under way there are two plans, **Today** and **Tomorrow**; otherwise only the next one. Each has a status row (deliveries on time or not, customer orders, available ovens) above a Gantt chart with a row for each baker, the proofing area and each oven, plus deliveries. Today has a line at the current time. What has just changed stands out for a few seconds, in the figures and in the chart, and selecting a batch follows it between stations. Beside it: AI chat, typed or spoken, where each reply says which plan changed, whether every order is on time, and offers `Undo`.
 2. **Insights:** the past week at a glance, then recommendations and proposals to approve, side by side with what BatchFlow has learned and what that changes. An approved proposal moves from one side to the other. Below: the replay result, the week in detail (orders at risk, steps that ran over, bottlenecks) and reported times.
 
 ## Three separate kinds of state
@@ -117,10 +117,10 @@ One LLM call per message, in `processMessage`, after one speech-to-text call if 
 
 ## Guided tour
 
-Three steps in about two minutes: one message with an order and a broken oven, a lesson, and the test of learning. About five clicks. It starts only when the visitor asks.
+Three steps in about two minutes: one message with an order and a broken oven, a lesson, and the test of learning. About five clicks. It starts only when the visitor asks, and ends with an invitation to teach BatchFlow something new.
 
 - The visitor does everything with the normal controls. The tour writes example messages but never sends or approves.
-- A step ends when the bakery's data shows that the action worked: the order is in the plan, or the lesson is approved. Numbers in the tour are read from the plan, the summary and the replay result.
+- A step ends when the bakery's data shows that the action worked: the order is in the plan and the oven is out of it, or the lesson is approved. If only half of the first message was understood, the tour asks for the other half. Numbers in the tour are read from the plan, the summary and the replay result.
 - It works at any hour. During work, the broken oven changes today and the order changes tomorrow. At other times both change the next day.
 - The page never scrolls on its own. If the outlined control is out of view, the tour offers a "Show me" button.
 - If the plan shows delays, the tour says so, also when they appear because the learned time is longer.

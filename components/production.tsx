@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DAY_START, clock, label } from "@/lib/domain";
 import { currentSetup, describeProblem, movedTasks, ovenStatus, plannedDay, planningDate, runningSetup, suggestionStatus, workingAt, type Day, type Outcome, type State, type Suggestion } from "@/lib/state";
-import { EXAMPLE } from "@/lib/tour";
+import { advance, example as nextExample } from "@/lib/tour";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
 import { TourGuide, useTour } from "./tour";
@@ -16,6 +16,13 @@ const EXAMPLES = [
   "The croissants needed another 30 minutes of proofing today",
 ];
 
+interface Figures { orders: number; ovens: number; late: number }
+function figuresOf(s: State, day: Day, at: number | null): Figures | null {
+  if (day === "running") return s.running && at !== null ? { orders: s.running.orders.length, ovens: ovenStatus(runningSetup(s.running), at).available, late: s.running.plan.problems.length } : null;
+  return { orders: s.orders.length, ovens: ovenStatus(currentSetup(s)).available, late: s.plan!.problems.length };
+}
+const deliveries = (late: number) => (late ? `${late} ${late === 1 ? "problem" : "problems"}` : "On time");
+
 export function Production({ initial, openedAt, showNext, chatReady, voiceReady }: { initial: State; openedAt: string; showNext: boolean; chatReady: boolean; voiceReady: boolean }) {
   const [state, setState] = useState(initial);
   const [messages, setMessages] = useState<Message[]>([HELLO]);
@@ -25,6 +32,7 @@ export function Production({ initial, openedAt, showNext, chatReady, voiceReady 
   const at = workingAt(state, now);
   const [view, setView] = useState<Day>(showNext ? "next" : "running");
   const [moved, setMoved] = useState<Record<Day, string[]>>({ running: [], next: [] });
+  const [figures, setFigures] = useState<Record<Day, Figures | null> | null>(null);
   const board = useRef<HTMLElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
@@ -50,10 +58,21 @@ export function Production({ initial, openedAt, showNext, chatReady, voiceReady 
     log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [messages, busy]);
 
+  // The tour writes the message, and the visitor sends it. Text that is already there is left alone.
+  const tour = useTour();
+  const step = tour && advance(tour, state, "production");
+  const example = step?.phase === "order" ? nextExample(step, state) : undefined;
+  const settled = step?.phase !== "order" && step?.phase !== "orderDone";
+  // The figures that changed stand out too, and stay marked while the tour talks about them.
+  useEffect(() => { if (!figures || !settled) return; const t = setTimeout(() => setFigures(null), 8000); return () => clearTimeout(t); }, [figures, settled]);
+  useEffect(() => { if (example) setText((t) => t || example); }, [example]);
+
   /** Shows a new state, and opens the day that changed. Today comes first, because it is urgent. */
   function show(next: State) {
     const running = next.running && next.running.date === state.running?.date ? movedTasks(state.running.plan, next.running.plan) : [];
     const planned = next.productionDate === state.productionDate ? movedTasks(state.plan, next.plan!) : [];
+    // During the first step of the tour, the comparison is with the start of that step.
+    if (settled || !figures) setFigures({ running: running.length ? figuresOf(state, "running", at) : null, next: planned.length ? figuresOf(state, "next", at) : null });
     setNow(new Date()); setState(next); setMoved({ running, next: planned });
     if (running.length) setView("running"); else if (planned.length) setView("next");
   }
@@ -84,15 +103,12 @@ export function Production({ initial, openedAt, showNext, chatReady, voiceReady 
     } catch (e) { setMessages((m) => [...m, { role: "assistant", text: (e as Error).message, error: true }]); } finally { setBusy(null); }
   }
 
-  // The tour writes the message, and the visitor sends it. Text that is already there is left alone.
-  const tour = useTour();
-  const example = tour?.phase === "order" ? EXAMPLE : undefined;
-  useEffect(() => { if (example) setText((t) => t || example); }, [example]);
-
   const today = view === "running" && at !== null ? state.running! : null;
   const { plan, orders, setup } = today ? { ...today, setup: runningSetup(today) } : { plan: state.plan!, orders: state.orders, setup: currentSetup(state) };
   const ovens = ovenStatus(setup, today ? at! : undefined);
   const late = plan.problems.length;
+  const was = figures?.[today ? "running" : "next"];
+  const mark = (kind: string, changed: unknown) => [kind, changed && "changed"].filter(Boolean).join(" ") || undefined;
   const planned = plannedDay(state.productionDate, now);
   const open = (day: Day) => { setView(day); board.current?.scrollIntoView({ block: "nearest" }); };
   return <>
@@ -107,10 +123,10 @@ export function Production({ initial, openedAt, showNext, chatReady, voiceReady 
             {(["running", "next"] as const).map((d) => <button key={d} data-tour={`day-${d}`} aria-pressed={(d === "running") === !!today} onClick={() => setView(d)}>{d === "running" ? "Today" : "Tomorrow"}</button>)}
           </div>}
         </div>
-        <dl className="status" aria-label="Production status">
-          <div className={late ? "warn" : "ok"}><dt>Deliveries</dt><dd>{late ? `${late} ${late === 1 ? "problem" : "problems"}` : "On time"}</dd></div>
-          <div><dt>Customer orders</dt><dd>{orders.length}</dd></div>
-          <div className={ovens.out.length ? "warn" : undefined}><dt>Available ovens</dt><dd>{ovens.available}/{ovens.total}{ovens.out.length > 0 && <small>{ovens.out.join(", ")}</small>}</dd></div>
+        <dl className="status" data-tour="status" aria-label="Production status">
+          <div className={mark(late ? "warn" : "ok", was && was.late !== late)}><dt>Deliveries</dt><dd>{was && was.late !== late && <><s>{deliveries(was.late)}</s> </>}{deliveries(late)}</dd></div>
+          <div className={mark("", was && was.orders !== orders.length)}><dt>Customer orders</dt><dd>{was && was.orders !== orders.length && <><s>{was.orders}</s> </>}{orders.length}</dd></div>
+          <div className={mark(ovens.out.length ? "warn" : "", was && was.ovens !== ovens.available)}><dt>Available ovens</dt><dd>{was && was.ovens !== ovens.available && <><s>{was.ovens}/{ovens.total}</s> </>}{ovens.available}/{ovens.total}{ovens.out.length > 0 && <small>{ovens.out.join(", ")}</small>}</dd></div>
         </dl>
         {today && today.checks.length > 0 && <div className="notice"><strong>Please check this dough</strong><ul>{today.checks.map((c) => <li key={c}>{c}</li>)}</ul></div>}
         {late > 0 && (
