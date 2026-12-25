@@ -12,8 +12,6 @@ export interface Recommendation {
   title: string; why: string; compare: Comparison | null;
   /** The suggestion that can be approved right here. */
   knowledgeId?: string;
-  /** Advice about buying equipment. */
-  equipment?: boolean;
 }
 export interface Summary {
   from: string; to: string; days: number; orders: number;
@@ -124,8 +122,8 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
   const worth = now > 0 && best.after <= now / 2;
   const saved = now - best.after;
   const equipment: Recommendation = worth
-    ? { equipment: true, title: `Consider one more ${best.name}`, why: "This is where extra capacity would have helped most.", compare: compare("With one more", best.after) }
-    : { equipment: true, title: "Hold off on new equipment", compare: now ? compare("With the best addition", best.after) : null,
+    ? { title: `Consider one more ${best.name}`, why: "This is where extra capacity would have helped most.", compare: compare("With one more", best.after) }
+    : { title: "Hold off on new equipment", compare: now ? compare("With the best addition", best.after) : null,
         why: now ? `One more mixer, worktable, proofing place or oven deck would have saved ${saved === 0 ? "none" : saved === 1 ? "only 1" : `at most ${saved}`} of these orders.`
           : `With what is approved now, none of this week's ${orders} orders would have been at risk.` };
 

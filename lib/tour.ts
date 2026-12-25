@@ -1,20 +1,18 @@
 import { describeRule, type KnowledgeItem, type Plan, type Rule } from "./domain";
 import { validateProductionPlan } from "./engine";
-import { currentSetup, ovenStatus, type State } from "./state";
+import { currentSetup, type State } from "./state";
 
 /**
  * The guided tour. It only watches: visitors do everything with the normal controls,
  * and a phase ends when the bakery's own data shows that the action worked.
  */
-export const PHASES = ["welcome", "order", "orderPlan", "orderDone", "oven", "ovenPlan", "ovenDone", "approve", "learnPlan", "learnDone", "decide", "evidence", "finished"] as const;
+export const PHASES = ["welcome", "order", "orderPlan", "orderDone", "approve", "learnPlan", "learnDone", "evidence", "finished"] as const;
 export type Phase = (typeof PHASES)[number];
 export type Screen = "production" | "insights";
-export const STEPS = 4;
-export const stepNumber = (p: Phase) => (p.startsWith("order") ? 1 : p.startsWith("oven") ? 2 : p === "approve" || p.startsWith("learn") ? 3 : 4);
-export const EXAMPLE: Partial<Record<Phase, string>> = {
-  order: "The beach restaurant needs 40 sourdough and 40 croissants by 7:00.",
-  oven: "Oven 2 is broken.",
-};
+export const STEPS = 3;
+export const stepNumber = (p: Phase) => (p.startsWith("order") ? 1 : p === "approve" || p.startsWith("learn") ? 2 : 3);
+/** One message with an order and a problem, so one update of the plan shows both. */
+export const EXAMPLE = "The beach restaurant needs 40 sourdough and 40 croissants by 7:00, and oven 2 is broken.";
 
 export interface Tour {
   phase: Phase;
@@ -48,8 +46,8 @@ const upToDate = (s: State) => s.changes.length === 0 && !!s.plan && validatePro
 function next(t: Tour, s: State, screen: Screen): Tour {
   if (t.phase === "welcome" || t.phase === "finished") return t;
   if (t.day !== s.productionDate) {
-    // A new production day has new orders and no faults, so the first two steps start again.
-    const early = stepNumber(t.phase) < 3;
+    // A new production day has new orders and no faults, so the first step starts again.
+    const early = stepNumber(t.phase) === 1;
     return { ...t, phase: early ? "order" : t.phase, day: s.productionDate, known: s.orders.map((o) => o.id), orderId: undefined };
   }
   switch (t.phase) {
@@ -60,11 +58,7 @@ function next(t: Tour, s: State, screen: Screen): Tour {
     case "orderPlan":
       if (!s.orders.some((o) => o.id === t.orderId)) return { ...t, phase: "order" };
       return batchesOf(s.plan, t.orderId).length && upToDate(s) ? { ...t, phase: "orderDone" } : t;
-    case "oven": return ovenStatus(s).out.length ? { ...t, phase: "ovenPlan" } : t;
-    case "ovenPlan":
-      if (!ovenStatus(s).out.length) return { ...t, phase: "oven" };
-      return upToDate(s) ? { ...t, phase: "ovenDone" } : t;
-    case "ovenDone": return screen === "insights" ? { ...t, phase: "approve" } : t;
+    case "orderDone": return screen === "insights" ? { ...t, phase: "approve" } : t;
     case "approve": {
       const open = lesson(s, "proposed");
       if (open) {
@@ -80,7 +74,7 @@ function next(t: Tour, s: State, screen: Screen): Tour {
       const used = !s.changes.includes(describeRule(learned.rule, learned.weekday)) && (minutes === undefined || minutes === learned.rule.minutes);
       return used ? { ...t, phase: "learnDone" } : t;
     }
-    case "learnDone": return screen === "insights" ? { ...t, phase: "decide" } : t;
+    case "learnDone": return screen === "insights" ? { ...t, phase: "evidence" } : t;
     default: return t;
   }
 }

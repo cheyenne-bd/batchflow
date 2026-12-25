@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { describeRule, label, type KnowledgeItem, type Source, type Step, type Target } from "@/lib/domain";
@@ -130,6 +129,11 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
       status.current?.focus(); // the buttons are about to disappear
     } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   }
+  /** Updating takes the visitor to the new plan. */
+  async function update() {
+    setSaving(true); setError(null);
+    try { await post("/api/plan"); router.push("/"); } catch (e) { setError((e as Error).message); setSaving(false); }
+  }
   const pending = state.knowledge.filter((k) => k.status === "proposed");
   const advised = new Set(summary.recommendations.map((r) => r.knowledgeId));
   const others = pending.filter((k) => !advised.has(k.id));
@@ -142,23 +146,24 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
         <div className="loop"><div><h2>Recommendations</h2>
         {error && <p className="alert" role="alert">{error}</p>}
         <div className="decided" role="status" ref={status} tabIndex={-1}>
-          {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet. <Link href="/" data-tour="to-production">Go to Production to update the plan</Link></>}</p>}
+          {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet.</>}</p>}
+          {notInPlan.length > 0 && <button className="primary" data-tour="update-insights" disabled={busy} onClick={update}>Update plan</button>}
         </div>
         <div className="advice">{summary.recommendations.map((r) => {
           const item = pending.find((k) => k.id === r.knowledgeId);
           return (
-            <article key={r.title} data-tour={item ? `lesson-${item.id}` : r.equipment ? "equipment" : undefined} className={item ? "decide" : undefined}>
+            <article key={r.title} className={item ? "decide" : undefined}>
               <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision item={item} busy={busy} onDecide={decide} />}</div>
               {r.compare && <Pair {...r.compare} />}
             </article>
           );
         })}</div>
         {others.length > 0 && <><h2>Also waiting for your approval</h2>
-          <div className="advice">{others.map((k) => <article key={k.id} data-tour={`lesson-${k.id}`} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
+          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
         </div><Learned state={state} summary={summary} notInPlan={new Set(waiting.map((k) => k.id))} /></div>
       </section>
 
-      <section className="proof" data-tour="evidence"><h2>Does learning improve the plan?</h2>
+      <section className="proof" id="results" data-tour="evidence"><h2>Does learning improve the plan?</h2>
         <p>A replay on synthetic data. BatchFlow learned from the baker messages of days 1–10, then planned days 11–14 with and without that knowledge. The simulated bakery has two slow steps that BatchFlow was never told about.</p>
         <div className="pairs">
           <Pair title={`Late orders, out of ${replay.totalOrders}`} rows={[["Starting knowledge", replay.before.lateOrders], ["After learning", replay.after.lateOrders]]} unit="" />

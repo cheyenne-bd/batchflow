@@ -31,7 +31,7 @@ export function Nav() {
       <Wheat />
       <nav aria-label="Main">
         <Link href="/" data-tour="nav-production" aria-current={path === "/" ? "page" : undefined}>Production</Link>
-        <Link href="/insights" data-tour="nav-insights" aria-current={path === "/insights" ? "page" : undefined}>Insights</Link>
+        <Link href="/insights" aria-current={path === "/insights" ? "page" : undefined}>Insights</Link>
         {!tour && <button className="take-tour" onClick={() => setTour({ phase: "welcome" })}>Take the 2-minute tour</button>}
         <button onClick={reset} disabled={busy}>{busy ? "Resetting…" : "Reset demo"}</button>
       </nav>

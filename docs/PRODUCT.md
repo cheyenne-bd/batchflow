@@ -23,7 +23,7 @@ BatchFlow is the product, and leads the branding. The Bakery Factory is the demo
 | Daily Context | Orders, faults and reports for one day | A message arrives |
 | Production Plan | The schedule, with versions | The baker clicks `Update plan` |
 
-The plan never changes on its own.
+The plan never changes on its own. Update plan is available where the change happens: under the chat reply, after an approval in Insights, and above the plan. One update takes in everything that is waiting.
 
 ## Planning
 
@@ -98,10 +98,11 @@ One LLM call per message, in `processMessage`, after one speech-to-text call if 
 
 ## Guided tour
 
-Four steps in about two minutes: an order, a broken oven, a lesson, and what it means for the business. It starts only when the visitor asks.
+Three steps in about two minutes: one message with an order and a broken oven, a lesson, and the test of learning. Only two updates of the plan. It starts only when the visitor asks.
 
 - The visitor does everything with the normal controls. The tour writes example messages but never sends, approves or replans.
 - A step ends when the bakery's data shows that the action worked: the order is in the plan, the plan respects the broken oven, the lesson is approved and planned. Numbers in the tour are read from the plan, the summary and the replay result.
+- The page never scrolls on its own. If the outlined control is out of view, the tour offers a "Show me" button.
 - If the plan shows delays, the tour says so, also when they appear because the learned time is longer.
 - If chat fails or reaches its limit, the visitor can try again or skip to the lesson, which does not need the language model.
 - If the copy has already changed, the tour offers to restore the sample data and never does it silently. Leaving the tour keeps everything.

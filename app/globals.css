@@ -55,14 +55,14 @@ article{border-radius:12px;padding:20px 22px;background:var(--white);border:1px 
 .dev{display:grid;grid-template-columns:48px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px;padding:3px 0}.meter{position:relative;height:16px}.meter i{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0}.meter .now{background:var(--proof)}.meter .was{background:#cbb491}.pair .now{background:var(--bake)}.meter b{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
 .proof:is(section){background:var(--panel);border-radius:12px;padding:24px}.pair>div{margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}.pair>div span{grid-column:1/-1;color:var(--soft)}.pairs{margin:20px 0}
 .panel{padding:40px 0}
-@media(max-width:1000px){.production{grid-template-columns:minmax(0,1fr)}.chat{position:static;height:auto}.log{max-height:420px}}
+@media(max-width:1000px){.changes{display:none}.production{grid-template-columns:minmax(0,1fr)}.chat{position:static;height:auto}.log{max-height:420px}}
 @media(max-width:1040px){header{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 24px;padding-bottom:4px}nav{grid-area:2/1/3/4;margin-inline-start:-12px}.customer{grid-area:1/2}.clock{grid-area:1/3}}
 @media(max-width:760px){header{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:8px 16px 4px}.brand strong{font-size:24px}.brand span{font-size:12px}.customer{grid-area:2/1/3/3}.customer svg{width:20px;height:20px;margin:0 11px}.customer div{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}nav{grid-area:3/1/4/3}.clock{grid-area:1/2}.title .primary{width:100%}.status{display:grid;grid-template-columns:1fr 1fr}.status small{display:block;margin:0}}
 .sources{margin-top:10px}.sources summary{font-weight:500;cursor:pointer}.sources ul{margin:6px 0 0}.sources span{color:var(--soft)}.sources q{overflow-wrap:anywhere}
 .insights .week h1{margin-bottom:4px}.week .dates{color:var(--soft);margin:0}.week .headline{font-size:clamp(20px,2.2vw,25px);line-height:1.4;font-weight:500;max-width:44ch;margin:16px 0 6px}
 .advice{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px}.advice article{display:flex;flex-direction:column;gap:16px;justify-content:space-between}.advice article.decide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px 48px;align-items:start}.advice .pair h3{font-size:14px;font-weight:500}.advice .pair>div{margin:6px 0}.advice .pair strong{font-size:22px;line-height:1}.advice .decide .pair strong{font-size:30px}.advice .meter{align-self:center}
 .advice:not(:has(.decide)){grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
-.decided:focus{outline:0}.decided p{background:var(--panel);border-radius:8px;padding:12px 16px;max-width:none}.decided a{color:inherit;font-weight:600}
+.decided:focus{outline:0}.decided:has(p){display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;background:var(--panel);border-radius:8px;padding:12px 16px;margin-bottom:12px}.decided p{margin:0;flex:1 1 260px;max-width:none}
 .answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px 40px;background:var(--panel);border-radius:14px;padding:22px 24px;margin:0}.answers h2{font-size:20px;margin:0 0 6px}.answers ul{list-style:none;padding:0;margin:0}.answers li{padding:8px 0}.answers .meter{height:8px;margin-top:6px}.answers span{display:block;color:var(--soft)}
 .facts li:last-child{border-bottom:0}
 .round{width:52px;height:52px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}.round.go{background:var(--go);color:var(--go-ink);border-color:transparent}.mic{width:60px;height:60px}.mic svg{width:30px;height:30px}
@@ -81,7 +81,7 @@ html{scroll-padding-top:var(--tour,0px)}
 .tour{position:sticky;top:8px;z-index:20;margin-bottom:20px;padding:10px 18px 14px;border-radius:14px;background:var(--crust);color:var(--go-ink);box-shadow:0 6px 20px #3b1e0e40}.tour:focus{outline:0}
 .tour-top{display:flex;align-items:center;gap:14px;font-size:14px}.tour-bar{display:flex;gap:5px;flex:1}.tour-bar i{height:5px;width:36px;border-radius:3px;background:#fff8ea40}.tour-bar i.on{background:#f3b25a}
 .tour-body{display:flex;gap:12px 28px;align-items:center;justify-content:space-between}.tour-title{font:400 20px/1.25 var(--display),Georgia,serif}.tour p{margin:3px 0 0;max-width:88ch}.tour p strong{color:#ffd28a}.tour s{opacity:.8}
-.tour-body>button{flex:none;background:var(--go-ink);color:var(--crust);border-color:transparent;font-weight:600}
+.tour{min-height:146px}.tour-buttons{display:flex;gap:10px;flex:none}.tour-buttons button{background:var(--go-ink);color:var(--crust);border-color:transparent;font-weight:600}.tour-buttons .second{background:none;color:inherit;border-color:#fff8ea99}
 button.quiet{background:none;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:8px}
 .tour :focus-visible{outline-color:#ffd28a}
 .tour-dialog{border:0;border-radius:16px;padding:28px;max-width:min(520px,calc(100vw - 32px));background:var(--white);color:var(--ink)}.tour-dialog::backdrop{background:#3b1e0e66}.tour-dialog h2{font-size:27px}
@@ -89,5 +89,6 @@ button.quiet{background:none;border:0;color:inherit;text-decoration:underline;te
 a.button{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--edge);color:var(--ink);text-decoration:none}
 @media(max-width:1500px){header{column-gap:16px}nav a,nav .take-tour,nav button{padding-inline:13px}}
 @media(max-width:1330px){header .wheat{display:none}}
-@media(max-width:760px){nav{flex-wrap:wrap}nav .take-tour{order:1;flex:1 0 calc(100% - 24px);margin:0 12px 4px;min-height:44px}.tour{margin-inline:-8px;padding:4px 14px 12px}.tour-body{flex-direction:column;align-items:stretch}.tour-title{font-size:18px}.tour p{font-size:15px;line-height:1.4}.tour-bar i{flex:1;width:auto}}
-.decided a{display:inline-block}.row[data-tour]{position:relative;--tour-z:4}.block{--tour-z:2}
+@media(max-width:760px){nav{flex-wrap:wrap}nav .take-tour{order:1;flex:1 0 calc(100% - 24px);margin:0 12px 4px;min-height:44px}.tour{margin-inline:-8px;padding:4px 14px 12px}.tour{min-height:228px}.tour-buttons button{flex:1}.tour-body{flex-direction:column;align-items:stretch}.tour-title{font-size:18px}.tour p{font-size:15px;line-height:1.4}.tour-bar i{flex:1;width:auto}}
+.msg .primary{margin-top:10px;width:100%}
+.proof:is(section){scroll-margin-top:32px}

@@ -77,7 +77,7 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
     );
   };
   const row = (id: string, title: string, items: Block[], kind: (b: Block) => string) => (
-    <div className={`row ${id}`} data-tour={`row-${id}`} key={id}>
+    <div className={`row ${id}`} key={id}>
       <div className="name">{title}</div>
       <div className="track">
         {items.length === 0 && <div className="lane idle">Nothing planned</div>}

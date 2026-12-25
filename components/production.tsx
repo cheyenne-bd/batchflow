@@ -66,7 +66,7 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
 
   // The tour writes the message, and the visitor sends it. Text that is already there is left alone.
   const tour = useTour();
-  const example = tour ? EXAMPLE[tour.phase] : undefined;
+  const example = tour?.phase === "order" ? EXAMPLE : undefined;
   useEffect(() => { if (example) setText((t) => t || example); }, [example]);
 
   const plan = state.plan!;
@@ -84,8 +84,8 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
         <dl className="status" aria-label="Production status">
           <div className={pending ? "warn" : "ok"}><dt>Plan</dt><dd>{pending ? "Needs update" : "Up to date"}</dd></div>
           <div><dt>Customer orders</dt><dd>{state.orders.length}</dd></div>
-          <div data-tour="ovens" className={ovens.out.length ? "warn" : undefined}><dt>Available ovens</dt><dd>{ovens.available}/{ovens.total}{ovens.out.length > 0 && <small>{ovens.out.join(", ")}</small>}</dd></div>
-          <div data-tour="pending" className={pending ? "warn" : undefined}><dt>Pending changes</dt><dd>{pending}</dd></div>
+          <div className={ovens.out.length ? "warn" : undefined}><dt>Available ovens</dt><dd>{ovens.available}/{ovens.total}{ovens.out.length > 0 && <small>{ovens.out.join(", ")}</small>}</dd></div>
+          <div className={pending ? "warn" : undefined}><dt>Pending changes</dt><dd>{pending}</dd></div>
         </dl>
         {error && <p className="alert" role="alert">{error}</p>}
         {state.changes.length > 0 && (
@@ -93,7 +93,7 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
             <ul>{state.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
         )}
         {plan.problems.length > 0 && (
-          <div className="alert" data-tour="problems"><strong>Not everything fits</strong>
+          <div className="alert"><strong>Not everything fits</strong>
             <ul>{plan.problems.map((p, i) => (
               <li key={i}>{label(p.product)} for {p.orderIds.map((id) => problemOrders.get(id)?.customer ?? "an earlier order").join(", ")}: {p.kind === "late" ? `${p.minutesLate} min late` : "not scheduled"}. {p.reason}.</li>
             ))}</ul></div>
@@ -114,6 +114,7 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
               <p>{m.text}</p>
               {lines.length > 0 && <ul dir="ltr">{lines.map((s, j) => <li key={j}>{s}</li>)}</ul>}
               {note && <p dir="ltr"><strong>{note}</strong></p>}
+              {note && pending > 0 && i === messages.length - 1 && <button className="primary" data-tour="update-chat" onClick={update} disabled={busy !== null}>{busy === "plan" ? "Updating…" : "Update plan"}</button>}
             </div>
           ); })}
           {busy === "chat" && <div className="msg assistant"><p>Reading your message…</p></div>}
