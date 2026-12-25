@@ -19,7 +19,9 @@ That causes two problems:
 
 ## The solution
 
-The baker talks to BatchFlow as they would to a production manager, by typing or speaking, in English, Hebrew or Spanish. There are no forms to fill in.
+The baker talks to BatchFlow as they would to a production manager, by typing or speaking, in English, Hebrew or Spanish. There are no forms to fill in, and no button to update the plan. A broken oven changes the rest of today at once, and a new order goes straight into tomorrow.
+
+What lasts takes one more step, because a person decides:
 
 1. A baker says "the croissants needed another 30 minutes of proofing today".
 2. BatchFlow notices when it keeps happening and suggests a better estimate, with the evidence.
@@ -55,6 +57,8 @@ You do everything yourself, with the real language model and planner:
 
 To explore on your own, type or say what a baker would, such as `The croissants needed another 30 minutes of proofing today`. **Reset demo** restores the sample data.
 
+The demo runs on the bakery's clock. The **Today** plan in the picture above appears while work is under way, from 02:30 until the baking is done, usually around 08:30 in Panama (UTC−5). At other times you see the next day's plan, and a broken oven changes that one.
+
 ## How it works
 
 ```mermaid
@@ -63,7 +67,7 @@ flowchart LR
   L --> C[Orders and events for the day]
   L --> P[Suggested knowledge]
   P -->|Baker approves| K[Bakery knowledge]
-  C -->|Faults: today, orders: tomorrow| E[Planning engine]
+  C -->|Faults: at once, orders: next day| E[Planning engine]
   K --> E
   E --> V[Independent validator]
   V --> G[Plan by station]
