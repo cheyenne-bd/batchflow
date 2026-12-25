@@ -2,7 +2,7 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import { messageSchema } from "@/lib/agent";
 import { addDays, type Rule } from "@/lib/domain";
-import { applyExtraction, createSeedState, currentSetup, decide, plannedDay, planningDate, replan, type Extraction } from "@/lib/state";
+import { suggestionStatus, startDay, applyExtraction, createSeedState, currentSetup, decide, plannedDay, planningDate, replan, type Extraction } from "@/lib/state";
 
 const seed = () => createSeedState("2026-01-20");
 const empty: Extraction = { reply: "", orders: [], dayRules: [], lastingRules: [], reports: [], notes: [], forStartedDay: false };
@@ -37,10 +37,10 @@ describe("messages", () => {
     const s = seed();
     const change = { orderId: s.orders[0].id, customer: "Surf hotel", customerType: "restaurant" as const, due: 480, lines: [{ product: "bagels" as const, quantity: 5 }] };
     const replaced = applyExtraction(s, { ...empty, orders: [{ action: "replace", ...change }] }).state;
-    expect(replaced.orders).toHaveLength(2);
+    expect(replaced.orders).toHaveLength(s.orders.length);
     expect(replaced.orders[0].lines).toEqual(change.lines);
-    expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change }] }).state.orders).toHaveLength(1);
-    expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change, orderId: "nope" }] }).state.orders).toHaveLength(2);
+    expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change }] }).state.orders).toHaveLength(s.orders.length - 1);
+    expect(applyExtraction(s, { ...empty, orders: [{ action: "cancel", ...change, orderId: "nope" }] }).state.orders).toHaveLength(s.orders.length);
   });
   it("assumes 08:00 for a new order without a time and keeps the time of an existing one", () => {
     const line = { customer: "Yoga place", customerType: "private" as const, due: null, lines: [{ product: "baguettes" as const, quantity: 40 }] };
@@ -55,7 +55,7 @@ describe("messages", () => {
   it("refuses orders beyond the demo limits and stays fast at the limit", () => {
     let s = seed();
     const add = (quantity: number, i = 0) => ({ action: "add" as const, orderId: null, customer: `C${i}`, customerType: "shop" as const, due: 500, lines: [{ product: "challah" as const, quantity }] });
-    expect(applyExtraction(s, { ...empty, orders: [add(5000)] }).state.orders).toHaveLength(2);
+    expect(applyExtraction(s, { ...empty, orders: [add(5000)] }).state.orders).toHaveLength(s.orders.length);
     for (let i = 0; i < 40; i++) s = applyExtraction(s, { ...empty, orders: [add(60, i)] }).state;
     const start = performance.now();
     expect(replan(s).plan!.problems.length).toBeGreaterThan(0);
@@ -84,7 +84,65 @@ describe("sources", () => {
   });
 });
 
+describe("reports after an estimate has changed", () => {
+  const extra = (extraMinutes: number): Extraction => ({ ...empty, reports: [{ target: "croissants", step: "proof", actualMinutes: null, extraMinutes, reason: null }] });
+  const last = (s: ReturnType<typeof seed>) => s.runs.filter((r) => r.target === "croissants" && r.step === "proof").sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
+  const approved = () => { const s = seed(); return replan(decide(s, s.knowledge.find((k) => k.status === "proposed")!.id, true)); };
+  it("adds extra minutes to the plan the bakers worked from, not to the new estimate", () => {
+    const s = approved();
+    expect(currentSetup(s).duration("croissants", "proof")).toBe(145);
+    const out = applyExtraction(s, extra(30));
+    expect(last(out.state)).toMatchObject({ date: "2026-01-19", planned: 120, minutes: 150 });
+    expect(out.saved.join()).toContain("took 150 min, planned 120");
+    expect(last(applyExtraction(out.state, extra(20)).state)).toMatchObject({ planned: 120, minutes: 140 }); // a correction uses the same plan
+  });
+  it("uses the new estimate once a day was planned with it", () => {
+    const s = startDay(approved(), "2026-01-21");
+    expect(last(applyExtraction(s, extra(10)).state)).toMatchObject({ date: "2026-01-20", planned: 145, minutes: 155 });
+  });
+  it("uses the old plan when the estimate was approved but the plan was never updated", () => {
+    const s = seed();
+    const next = startDay(decide(s, s.knowledge.find((k) => k.status === "proposed")!.id, true), "2026-01-21");
+    expect(last(applyExtraction(next, extra(10)).state)).toMatchObject({ planned: 120, minutes: 130 });
+  });
+  it("falls back to what was known then for a step that was not planned that day", () => {
+    let s = applyExtraction(seed(), { ...empty, lastingRules: [{ rule: { type: "duration", target: "bagels", step: "bake", minutes: 35 }, weekday: null }] }).state;
+    s = replan(decide(s, s.knowledge.at(-1)!.id, true));
+    s = { ...s, runs: s.runs.filter((r) => r.target !== "bagels") };
+    const run = applyExtraction(s, { ...empty, reports: [{ target: "bagels", step: "bake", actualMinutes: null, extraMinutes: 5, reason: null }] }).state.runs.at(-1)!;
+    expect(run).toMatchObject({ planned: 20, minutes: 25 });
+  });
+});
+
+it("shows what became of a suggestion instead of what it was when the message was sent", () => {
+  const bake = (minutes: number): Extraction => ({ ...empty, lastingRules: [{ rule: { type: "duration", target: "bagels", step: "bake", minutes }, weekday: null }] });
+  const { state, suggestions: [x], saved } = applyExtraction(seed(), bake(35));
+  expect(saved).toEqual([]);
+  expect(suggestionStatus(x, state)).toBe("Waiting for approval in Insights: Baking bagels takes 35 minutes");
+  const yes = decide(state, x.id, true);
+  expect(suggestionStatus(x, yes)).toMatch(/^Approved, not in the plan yet/);
+  expect(suggestionStatus(x, replan(yes))).toMatch(/^Approved, used in planning/);
+  expect(suggestionStatus(x, decide(state, x.id, false))).toMatch(/^Rejected/);
+  const newer = applyExtraction(state, bake(30)).state;
+  expect(suggestionStatus(x, newer)).toMatch(/^Replaced/);
+  expect(suggestionStatus(x, startDay(newer, "2026-01-21"))).toMatch(/^Replaced/); // no longer stored
+});
+
 describe("sample data", () => {
+  it("varies the orders from day to day, and always fits them in", () => {
+    const days = Array.from({ length: 60 }, (_, i) => createSeedState(addDays("2026-06-01", i)));
+    const lines = days.map((s) => JSON.stringify(s.orders.map((o) => [o.customer, o.lines])));
+    expect(lines.every((l, i) => l !== lines[i - 1])).toBe(true);
+    expect(new Set(lines).size).toBeGreaterThan(50);
+    expect(new Set(days.flatMap((s) => s.orders.flatMap((o) => o.lines.map((l) => l.product)))).size).toBe(8);
+    expect(createSeedState("2026-06-01").orders).toEqual(days[0].orders);
+    const beach = { action: "add" as const, orderId: null, customer: "Beach restaurant", customerType: "restaurant" as const, due: 420, lines: [{ product: "sourdough" as const, quantity: 40 }, { product: "croissants" as const, quantity: 40 }] };
+    for (const s of days) {
+      expect(s.orders.some((o) => o.lines.some((l) => l.product === "croissants"))).toBe(true);
+      const learned = decide(applyExtraction(s, { ...empty, orders: [beach] }).state, s.knowledge.find((k) => k.status === "proposed")!.id, true);
+      expect(replan(learned).plan!.problems).toEqual([]);
+    }
+  });
   it("tells the same story whatever the date", () => {
     for (let i = 0; i < 365; i += 1) {
       const s = createSeedState(addDays("2026-06-01", i));

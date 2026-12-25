@@ -1,5 +1,5 @@
-import type { State } from "@/lib/state";
-export interface Answer { state: State; reply?: string; saved?: string[]; impact?: string | null }
+import type { State, Suggestion } from "@/lib/state";
+export interface Answer { state: State; reply?: string; saved?: string[]; suggestions?: Suggestion[]; impact?: string | null }
 export async function post(url: string, body?: unknown): Promise<Answer> {
   let res: Response;
   try {

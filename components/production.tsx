@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { DAY_START, clock, label } from "@/lib/domain";
-import { ovenStatus, plannedDay, type State } from "@/lib/state";
+import { ovenStatus, plannedDay, suggestionStatus, type State, type Suggestion } from "@/lib/state";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
 import { MicIcon, VoiceBar, useVoice } from "./voice";
 
-interface Message { role: "user" | "assistant"; text: string; saved?: string[]; impact?: string | null; error?: boolean; day?: string; planVersion?: number }
+interface Message { role: "user" | "assistant"; text: string; saved?: string[]; suggestions?: Suggestion[]; impact?: string | null; error?: boolean; day?: string; planVersion?: number }
 /** What a message says about the plan now, which changes once the plan is updated. */
 export function planNote(m: Pick<Message, "impact" | "day" | "planVersion">, s: Pick<State, "productionDate" | "planVersion" | "changes">): string | null {
   if (!m.impact || m.day !== s.productionDate || m.planVersion === undefined) return null;
@@ -49,7 +49,7 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
     try {
       const a = await post("/api/message", { text: clean, history });
       setState(a.state);
-      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, impact: a.impact, day: a.state.productionDate, planVersion: a.state.planVersion }]);
+      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, suggestions: a.suggestions, impact: a.impact, day: a.state.productionDate, planVersion: a.state.planVersion }]);
     } catch (e) {
       setMessages((m) => [...m, { role: "assistant", text: (e as Error).message, error: true }]);
       setText(clean);
@@ -101,10 +101,10 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
       <section className="chat" aria-label="Chat">
         <h2>Tell BatchFlow</h2>
         <div className="log" ref={log} aria-live="polite">
-          {messages.map((m, i) => { const note = planNote(m, state); return (
+          {messages.map((m, i) => { const note = planNote(m, state), lines = [...(m.saved ?? []), ...(m.suggestions ?? []).map((x) => suggestionStatus(x, state))]; return (
             <div key={i} className={`msg ${m.role}${m.error ? " error" : ""}`} dir="auto">
               <p>{m.text}</p>
-              {!!m.saved?.length && <ul dir="ltr">{m.saved.map((s, j) => <li key={j}>{s}</li>)}</ul>}
+              {lines.length > 0 && <ul dir="ltr">{lines.map((s, j) => <li key={j}>{s}</li>)}</ul>}
               {note && <p dir="ltr"><strong>{note}</strong></p>}
             </div>
           ); })}

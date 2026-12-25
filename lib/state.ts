@@ -6,7 +6,7 @@ import {
 import { generateProductionPlan, resolveSetup, validateProductionPlan } from "./engine";
 import { addProposal, proposeFromRuns, updateBakeryKnowledge } from "./learning";
 import type { PlannedDay } from "./summary";
-import { STARTING_KNOWLEDGE, generateHistory, runsFromDay, sampleOrders } from "./synthetic/history";
+import { STARTING_KNOWLEDGE, demoOrders, generateHistory, runsFromDay } from "./synthetic/history";
 
 export interface State {
   /** The day this copy started from the sample data. The sample history ends before it. */
@@ -38,7 +38,9 @@ export interface Extraction {
   /** The message asks for something on a production day that has already started. */
   forStartedDay: boolean;
 }
-export interface Outcome { state: State; saved: string[]; impact: string | null }
+export interface Suggestion { id: string; text: string }
+/** Suggestions are kept apart from `saved`, because their status changes after the message. */
+export interface Outcome { state: State; saved: string[]; suggestions: Suggestion[]; impact: string | null }
 
 export const LIMITS = { orders: 30, batches: 40, quantity: 300, events: 20, notes: 20, knowledge: 80 };
 
@@ -53,7 +55,7 @@ export const bakeryTime = (now = new Date()): string => panama(now).slice(0, 16)
 
 export function currentSetup(s: State) { return resolveSetup(s.knowledge, s.events, s.productionDate); }
 
-const ordersForNewDay = (newId: () => string): Order[] => sampleOrders(15).slice(1, 3).map((o) => ({ ...o, id: newId() }));
+const ordersForNewDay = (date: string, newId: () => string): Order[] => demoOrders(date).map((o) => ({ ...o, id: newId() }));
 
 export function createSeedState(productionDate: string): State {
   const history = generateHistory(addDays(productionDate, -15));
@@ -66,7 +68,7 @@ export function createSeedState(productionDate: string): State {
     // In the sample story the oven lesson is already approved and the croissant one is waiting.
     if (p.rule.type === "duration" && p.rule.step === "preheat") knowledge = updateBakeryKnowledge(knowledge, id, true, runs);
   }
-  const orders = ordersForNewDay(() => `o${nextId++}`);
+  const orders = ordersForNewDay(productionDate, () => `o${nextId++}`);
   const state: State = { sampleDate: productionDate, days: [], productionDate, nextId, orders, events: [], notes: [], knowledge, runs, plan: null, planVersion: 0, earlierPlans: [], changes: [] };
   return replan(state);
 }
@@ -77,7 +79,7 @@ export function createSeedState(productionDate: string): State {
  */
 export function startDay(s: State, productionDate: string): State {
   let nextId = s.nextId;
-  const orders = ordersForNewDay(() => `o${nextId++}`);
+  const orders = ordersForNewDay(productionDate, () => `o${nextId++}`);
   const finished: PlannedDay[] = s.plan ? [{
     date: s.plan.date, plan: s.plan, events: s.events,
     orders: s.orders.filter((o) => s.plan!.batches.some((b) => b.allocations.some((a) => a.orderId === o.id))),
@@ -132,6 +134,28 @@ export function decide(s: State, id: string, approve: boolean): State {
   };
 }
 
+/** What became of a suggestion that a message led to. */
+export function suggestionStatus({ id, text }: Suggestion, s: Pick<State, "knowledge" | "changes">): string {
+  const item = s.knowledge.find((k) => k.id === id && describeRule(k.rule, k.weekday) === text);
+  switch (item?.status) {
+    case "proposed": return `Waiting for approval in Insights: ${text}`;
+    case "approved": return s.changes.includes(text) ? `Approved, not in the plan yet: ${text}` : `Approved, used in planning: ${text}`;
+    case "rejected": return `Rejected: ${text}`;
+    default: return `Replaced by a newer suggestion: ${text}`;
+  }
+}
+
+/**
+ * Minutes the bakers were given for a step on a past day. Not today's estimate: that may have been approved since.
+ * A step that was not in that day's plan falls back to what was known then.
+ */
+function plannedOn(s: State, date: string, target: Target, step: Step): number {
+  const run = s.runs.find((r) => r.date === date && r.target === target && r.step === step);
+  if (run) return run.planned;
+  const known = recentDays(s).findLast((d) => d.date <= date)?.knowledge ?? STARTING_KNOWLEDGE;
+  return resolveSetup(known, [], date).duration(target, step);
+}
+
 const batchCount = (orders: Order[]) => PRODUCTS.reduce((n, p) => n + Math.ceil(
   orders.flatMap((o) => o.lines).filter((l) => l.product === p).reduce((q, l) => q + l.quantity, 0) / RECIPES[p].batchSize), 0);
 const summary = (o: Pick<Order, "customer" | "due" | "lines">) =>
@@ -141,6 +165,7 @@ const summary = (o: Pick<Order, "customer" | "due" | "lines">) =>
 export function applyExtraction(input: State, x: Extraction, text = "", now = new Date()): Outcome {
   const s: State = structuredClone(input);
   const saved: string[] = [];
+  const suggestions: Suggestion[] = [];
   const day = plannedDay(s.productionDate, now);
   const source = (about: string, reason: string | null = null): Source => ({ text, receivedAt: now.toISOString(), about, reason });
   const newId = (prefix: string) => `${prefix}${s.nextId++}`;
@@ -185,8 +210,9 @@ export function applyExtraction(input: State, x: Extraction, text = "", now = ne
 
   const propose = (item: Omit<KnowledgeItem, "id" | "status">) => {
     if (s.knowledge.length >= LIMITS.knowledge) { saved.push("Not saved: the demo already holds the maximum amount of knowledge"); return; }
-    s.knowledge = addProposal(s.knowledge, { ...item, id: newId("k"), status: "proposed" });
-    saved.push(`Waiting for approval in Insights: ${describeRule(item.rule, item.weekday)}`);
+    const id = newId("k");
+    s.knowledge = addProposal(s.knowledge, { ...item, id, status: "proposed" });
+    suggestions.push({ id, text: describeRule(item.rule, item.weekday) });
   };
   for (const { rule, weekday } of x.lastingRules) {
     if (!isUsableRule(rule)) { note(describeRule(rule, weekday), true); continue; }
@@ -200,7 +226,7 @@ export function applyExtraction(input: State, x: Extraction, text = "", now = ne
   for (const r of x.reports) {
     const probe: Rule = { type: "duration", target: r.target, step: r.step, minutes: 60 };
     if (!isUsableRule(probe)) { saved.push(`Not saved: ${label(r.target)} has no ${r.step} step`); continue; }
-    const planned = usual.duration(r.target, r.step);
+    const planned = plannedOn(s, today, r.target, r.step);
     const minutes = r.actualMinutes ?? planned + (r.extraMinutes ?? 0);
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 720) { saved.push("Not saved: the reported time is not realistic"); continue; }
     const reason = r.reason?.trim().slice(0, 100) || null;
@@ -227,7 +253,7 @@ export function applyExtraction(input: State, x: Extraction, text = "", now = ne
       ? `This affects ${affected.size} scheduled ${affected.size === 1 ? "task" : "tasks"}. The plan has not changed. Select Update plan when you are ready.`
       : "The plan has not changed. Select Update plan to include this.";
   }
-  return { state: s, saved, impact };
+  return { state: s, saved, suggestions, impact };
 }
 
 export interface Insight { target: Target; step: Step; current: number; reports: Run[]; days: number }

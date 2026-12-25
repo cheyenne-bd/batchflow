@@ -41,8 +41,10 @@ The plan never changes on its own.
 - A lasting statement ("croissants always need longer") becomes a proposal for approval.
 - Repeated deviations also become a proposal: at least three reports in the last ten runs, all in the same direction. The suggested duration is the median of those reports. One bad day therefore changes nothing.
 - Each knowledge item records its source, scope and status (proposed, approved, rejected).
+- "30 minutes longer" is added to the plan the bakers worked from that day, not to the latest estimate, which may have been approved since. For a step that was not in that plan, it is added to what was known then.
 - Reports, day events, notes and learned knowledge keep the original message, when it was sent and which production day it is about. Reports also keep the reason, if the baker gave one. A correction does not delete the earlier message.
 - **Causes are recorded, not modelled.** "30 more minutes because of the humidity" is stored with its reason, and the baker sees the reason before approving a new duration. The planner does not yet link humidity to proofing time. A statement that holds only under a condition becomes a note, not a rule.
+- The chat shows what has become of each suggestion: waiting for approval, approved but not in the plan yet, used in planning, rejected or replaced.
 - Statistics and their wording come from code, not the LLM.
 
 ## Weekly summary
@@ -88,7 +90,7 @@ One LLM call per message, in `processMessage`, after one speech-to-text call if 
 ## Public demo
 
 - Each visitor gets a private copy of the sample bakery, with no accounts. A random ID in a cookie finds it. The copy is stored at the first change, kept for 30 days after the last change, and at most 1,000 exist at once.
-- A `Reset demo` button restores the visitor's own copy. When the next production day begins, at 02:30, orders, events and one-day notes start again. Knowledge, reports and lasting notes stay, and the finished day joins the history, assumed to have gone to plan unless a baker reports otherwise.
+- A `Reset demo` button restores the visitor's own copy. When the next production day begins, at 02:30, orders, events and one-day notes start again. The new sample orders vary in products and quantities with the date, by code and not AI, and are the same for every visitor. Knowledge, reports and lasting notes stay, and the finished day joins the history, assumed to have gone to plan unless a baker reports otherwise.
 - The conversation is kept only in the sender's browser. Their copy stores orders, knowledge and plans, plus the messages that reports, events, notes and knowledge came from. It is deleted with the copy.
 - Messages are screened with OpenAI's moderation endpoint, because anyone can use the demo.
 - Voice messages of up to a minute are turned into text by OpenAI and then handled like typed ones. The baker can send at once or check the text first. The app does not store recordings. They have their own daily limit per IP address, and count towards the same spending cap.

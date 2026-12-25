@@ -47,6 +47,25 @@ export function sampleOrders(day: number): Order[] {
   return orders;
 }
 
+/**
+ * Orders for a day in the live demo. They vary with the date, and are the same for everyone on that date.
+ * Kept apart from sampleOrders, which the replay depends on. The hotel always takes croissants, because the sample story is about them.
+ */
+export function demoOrders(date: string): Omit<Order, "id">[] {
+  const r = random((Date.parse(`${date}T00:00:00Z`) / 86_400_000) * 7919);
+  const pick = (from: OrderLine["product"][], n: number) => {
+    const left = [...from];
+    return Array.from({ length: n }, () => left.splice(Math.floor(r() * left.length), 1)[0]);
+  };
+  const line = (product: OrderLine["product"]): OrderLine => ({ product, quantity: 10 * (2 + Math.floor(r() * 3)) });
+  const orders: Omit<Order, "id">[] = [
+    { customer: "Surf hotel", customerType: "restaurant", due: 450, lines: [line("croissants"), ...pick(["bagels", "bread_rolls", "sandwich_bread", "baguettes"], 2).map(line)] },
+    { customer: "Bakery shop", customerType: "shop", due: 510, lines: pick(["sourdough", "baguettes", "burekas", "croissants", "challah"], 3).map(line) },
+  ];
+  if (r() < 0.4) orders.push({ customer: "Family order", customerType: "private", due: 600, lines: pick(["challah", "burekas", "bagels"], 1).map(line) });
+  return orders;
+}
+
 const CROISSANT = [
   (m: number) => `The croissants needed another ${m} minutes of proofing today.`,
   (m: number) => `Croissants were not ready on time, had to proof them ${m} min longer.`,

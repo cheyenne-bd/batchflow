@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       const result = applyExtraction(s, extraction, text);
       return { state: result.state, result };
     });
-    return Response.json({ state: next, reply: extraction.reply, saved: result.saved, impact: result.impact });
+    return Response.json({ state: next, reply: extraction.reply, saved: result.saved, suggestions: result.suggestions, impact: result.impact });
   } catch (e) {
     if (e instanceof Refused) return fail(e.message, 422);
     console.error(e);
