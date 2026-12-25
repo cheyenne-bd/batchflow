@@ -6,6 +6,10 @@ An AI production manager that learns how one bakery works. The baker sends order
 
 BatchFlow is the product, and leads the branding. The Bakery Factory is the demo customer, modelled on a real bakery in Playa Venao, Panama. All data is synthetic.
 
+**Status:** a proof of capability, and part of a larger system for a real bakery. It covers one question: can what bakers say become knowledge that improves the plan? This document describes only what is built.
+
+**Value for the business:** more output and fewer late orders from the same people and ovens, and knowledge that stays when a baker leaves. The [business case](../README.md#the-business-case) is in the README.
+
 ## Screens
 
 1. **Production:** A status row (plan up to date or not, customer orders, available ovens, pending changes) above a Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, typed or spoken, `Update plan` button, and a notice when new information may affect the current plan.
@@ -93,7 +97,7 @@ One LLM call per message, in `processMessage`, after one speech-to-text call if 
 
 Accounts, onboarding, product and resource screens, inventory, demand forecasting, multiple bakeries, automatic replanning, execution tracking.
 
-What could come next, including learning across bakeries, is in the [README](../README.md#where-this-could-go).
+Recipes and techniques are not stored, and there is no export. What comes next is in the [README](../README.md#what-comes-next).
 
 ## Done when
 

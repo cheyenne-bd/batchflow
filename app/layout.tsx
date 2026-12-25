@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <Nav />
         <main>{children}</main>
-        <footer>Planned with BatchFlow. Demo with synthetic data. You have your own copy of the bakery. Orders are new each day, and what it learns from you is kept. Please do not enter personal details. Voice recordings are turned into text by OpenAI and are not stored in this demo.</footer>
+        <footer>BatchFlow is a proof of capability, part of a larger system in development. All data is synthetic. You have your own copy of the bakery. Orders are new each day, and what it learns from you is kept. Please do not enter personal details. Voice recordings are turned into text by OpenAI and are not stored in this demo.</footer>
       </body>
     </html>
   );
