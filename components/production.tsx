@@ -1,12 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { DAY_START, clock, label } from "@/lib/domain";
-import { plannedDay, type State } from "@/lib/state";
+import { ovenStatus, plannedDay, type State } from "@/lib/state";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
 import { MicIcon, VoiceBar, useVoice } from "./voice";
 
-interface Message { role: "user" | "assistant"; text: string; saved?: string[]; impact?: string | null; error?: boolean }
+interface Message { role: "user" | "assistant"; text: string; saved?: string[]; impact?: string | null; error?: boolean; day?: string; planVersion?: number }
+/** What a message says about the plan now, which changes once the plan is updated. */
+export function planNote(m: Pick<Message, "impact" | "day" | "planVersion">, s: Pick<State, "productionDate" | "planVersion" | "changes">): string | null {
+  if (!m.impact || m.day !== s.productionDate || m.planVersion === undefined) return null;
+  if (m.planVersion < s.planVersion) return `Plan ${m.planVersion + 1} takes this into account.`;
+  return s.changes.length ? m.impact : null;
+}
 const HELLO: Message = { role: "assistant", text: "A sample plan is ready. Send me orders, problems or anything you learn about the baking." };
 const EXAMPLES = [
   "The beach restaurant needs 40 sourdough and 40 croissants by 7:00",
@@ -43,7 +49,7 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
     try {
       const a = await post("/api/message", { text: clean, history });
       setState(a.state);
-      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, impact: a.impact }]);
+      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, impact: a.impact, day: a.state.productionDate, planVersion: a.state.planVersion }]);
     } catch (e) {
       setMessages((m) => [...m, { role: "assistant", text: (e as Error).message, error: true }]);
       setText(clean);
@@ -57,6 +63,8 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
   }
 
   const plan = state.plan!;
+  const ovens = ovenStatus(state);
+  const pending = state.changes.length;
   const problemOrders = new Map(state.orders.map((o) => [o.id, o]));
   return (
     <div className="production">
@@ -65,9 +73,15 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
           <div><h1 suppressHydrationWarning>{plannedDay(state.productionDate) === "today" ? "Today" : "Tomorrow"}&apos;s production</h1><p>{longDate(state.productionDate)}, plan {state.planVersion}. Open for changes until work starts at {clock(DAY_START)}.</p></div>
           <button className="primary" onClick={update} disabled={busy !== null}>{busy === "plan" ? "Updating…" : "Update plan"}</button>
         </div>
+        <dl className="status" aria-label="Production status">
+          <div className={pending ? "warn" : "ok"}><dt>Plan</dt><dd>{pending ? "Needs update" : "Up to date"}</dd></div>
+          <div><dt>Customer orders</dt><dd>{state.orders.length}</dd></div>
+          <div className={ovens.out.length ? "warn" : undefined}><dt>Available ovens</dt><dd>{ovens.available}/{ovens.total}{ovens.out.length > 0 && <small>{ovens.out.join(", ")}</small>}</dd></div>
+          <div className={pending ? "warn" : undefined}><dt>Pending changes</dt><dd>{pending}</dd></div>
+        </dl>
         {error && <p className="alert" role="alert">{error}</p>}
         {state.changes.length > 0 && (
-          <div className="changes" role="status"><strong>The plan does not include {state.changes.length === 1 ? "1 change" : `${state.changes.length} changes`} yet</strong>
+          <div className="changes" role="status"><strong>Not in the plan yet</strong>
             <ul>{state.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
         )}
         {plan.problems.length > 0 && (
@@ -87,13 +101,13 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
       <section className="chat" aria-label="Chat">
         <h2>Tell BatchFlow</h2>
         <div className="log" ref={log} aria-live="polite">
-          {messages.map((m, i) => (
+          {messages.map((m, i) => { const note = planNote(m, state); return (
             <div key={i} className={`msg ${m.role}${m.error ? " error" : ""}`} dir="auto">
               <p>{m.text}</p>
               {!!m.saved?.length && <ul dir="ltr">{m.saved.map((s, j) => <li key={j}>{s}</li>)}</ul>}
-              {m.impact && <p dir="ltr"><strong>{m.impact}</strong></p>}
+              {note && <p dir="ltr"><strong>{note}</strong></p>}
             </div>
-          ))}
+          ); })}
           {busy === "chat" && <div className="msg assistant"><p>Reading your message…</p></div>}
         </div>
         {chatReady ? <>

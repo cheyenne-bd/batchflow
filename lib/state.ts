@@ -1,5 +1,5 @@
 import {
-  DAY_START, DEFAULT_DUE,
+  DAY_END, DAY_START, DEFAULT_DUE, OVENS,
   PRODUCTS, RECIPES, addDays, describeRule, isUsableRule, label, clock, ruleKey,
   type DayEvent, type KnowledgeItem, type Note, type Order, type OrderLine, type Plan, type Rule, type Run, type Source, type Step, type Target, type CustomerType,
 } from "./domain";
@@ -97,6 +97,18 @@ export function startDay(s: State, productionDate: string): State {
 export function recentDays(s: State): PlannedDay[] {
   const own = s.days ?? [];
   return [...(own.length < 7 ? generateHistory(addDays(s.sampleDate ?? s.productionDate, -15)) : []), ...own].slice(-7);
+}
+
+/** Ovens as currently known, including changes the plan does not have yet. An oven with any outage does not count as available. */
+export function ovenStatus(s: State): { available: number; total: number; out: string[] } {
+  const { blocked, capacity } = currentSetup(s);
+  const out = OVENS.flatMap((o) => {
+    if (capacity[o] <= 0) return [`${label(o)} out`];
+    const windows = (blocked[o] ?? []).filter(([from, to]) => from < DAY_END && to > DAY_START);
+    const when = windows.map(([from, to]) => [from > DAY_START && `from ${clock(from)}`, to < DAY_END && `until ${clock(to)}`].filter(Boolean).join(" "));
+    return windows.length ? [`${label(o)} out ${when.every(Boolean) ? when.join(" and ") : ""}`.trim()] : [];
+  });
+  return { available: OVENS.length - out.length, total: OVENS.length, out };
 }
 
 /** The only place where the plan changes. An invalid plan is never saved. */

@@ -8,7 +8,7 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 
 ## Screens
 
-1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, typed or spoken, `Update plan` button, and a notice when new information may affect the current plan.
+1. **Production:** A status row (plan up to date or not, customer orders, available ovens, pending changes) above a Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, typed or spoken, `Update plan` button, and a notice when new information may affect the current plan.
 2. **Insights:** the past week for the manager (orders at risk, main cause, steps that ran over, bottlenecks, three recommendations), what the system learned, proposals awaiting approval, reported deviations, and the replay result.
 
 ## Three separate kinds of state

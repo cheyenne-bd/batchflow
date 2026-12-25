@@ -4,11 +4,7 @@ import { BAKERS, OVENS, clock, label, type Order, type Plan, type Product, type 
 
 export const STEP_NAME: Record<Step, string> = { mix: "Mix", shape: "Shape", preheat: "Preheat", proof: "Proof", bake: "Bake" };
 const where = (t: Task) => [t.baker && label(t.baker), label(t.station)].filter(Boolean).join(", ");
-/** Soft hyphens let names wrap inside short blocks. */
-const SHORT: Record<Product, string> = {
-  sourdough: "Sour\u00addough", baguettes: "Ba\u00adguet\u00adtes", challah: "Challah", burekas: "Bu\u00adrekas",
-  croissants: "Crois\u00adsants", sandwich_bread: "Sand\u00adwich", bread_rolls: "Rolls", bagels: "Ba\u00adgels",
-};
+const SHORT: Partial<Record<Product, string>> = { sandwich_bread: "Sandwich", bread_rolls: "Rolls" };
 const HOUR_PX = 120; // narrower than this and the chart scrolls sideways
 
 interface Block { id: string; batchId: string | null; start: number; end: number; tasks: Task[] }
@@ -33,6 +29,13 @@ export function blocks(tasks: Task[]): Block[] {
   return out;
 }
 
+/** A name that is wider than its block goes beside it, so it always reads as one straight line. The space it takes is kept free. */
+export function place(b: Block, text: string, to: number) {
+  const width = ((text.length * 7.3 + 14) / HOUR_PX) * 60;
+  if (width <= b.end - b.start) return { b, side: "inside", start: b.start, end: b.end };
+  return b.end + width <= to ? { b, side: "after", start: b.start, end: b.end + width } : { b, side: "before", start: b.start - width, end: b.end };
+}
+
 export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   if (!plan.tasks.length) return <p className="empty">Nothing is scheduled. Send an order, then select Update plan.</p>;
@@ -55,26 +58,30 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
   const hours: number[] = [];
   for (let h = Math.ceil(from / 60) * 60; h <= to; h += 60) hours.push(h);
 
-  const block = (b: Block, kind: string) => {
+  const name = (b: Block) => {
+    const batch = b.batchId ? batches.get(b.batchId) : undefined;
+    return batch ? `${SHORT[batch.product] ?? label(batch.product)} ${batch.quantity}` : "Heat up";
+  };
+  const block = (b: Block, kind: string, side: string) => {
     const batch = b.batchId ? batches.get(b.batchId) : undefined;
     const steps = b.tasks.map((t) => `${STEP_NAME[t.step]} ${clock(t.start)}–${clock(t.end)}`).join(", ");
-    const className = ["block", kind, b.end - b.start < 18 && kind !== "proof" && "thin", late(b.batchId) && "late", active && (b.batchId === active ? "on" : "off")].filter(Boolean).join(" ");
+    const className = ["block", kind, side, late(b.batchId) && "late", active && (b.batchId === active ? "on" : "off")].filter(Boolean).join(" ");
     const style = { left: `${pct(b.start)}%`, width: `calc(${pct(b.end) - pct(b.start)}% - 2px)` };
-    if (!batch) return <div key={b.id} className={className} style={style} title={steps}><strong>Heat up</strong></div>;
+    if (!batch) return <div key={b.id} className={className} style={style} title={steps}><span>{name(b)}</span></div>;
     return (
       <button key={b.id} className={className} style={style} aria-pressed={batch.id === active} title={steps}
         aria-label={`${batch.quantity} ${label(batch.product).toLowerCase()}, ${steps}${late(batch.id) ? ", late" : ""}`}
         onClick={() => setSelected(batch.id === active ? null : batch.id)}>
-        <strong>{b.end - b.start < 18 ? SHORT[batch.product].replaceAll("\u00ad", "") : SHORT[batch.product]}</strong> <span>{batch.quantity}</span>
+        <span>{name(b)}</span>
       </button>
     );
   };
-  const row = (id: string, name: string, items: Block[], kind: (b: Block) => string) => (
+  const row = (id: string, title: string, items: Block[], kind: (b: Block) => string) => (
     <div className={`row ${id}`} key={id}>
-      <div className="name">{name}</div>
+      <div className="name">{title}</div>
       <div className="track">
         {items.length === 0 && <div className="lane idle">Nothing planned</div>}
-        {lanes(items).map((l, i) => <div className="lane" key={i}>{l.map((b) => block(b, kind(b)))}</div>)}
+        {lanes(items.map((b) => place(b, name(b), to))).map((l, i) => <div className="lane" key={i}>{l.map(({ b, side }) => block(b, kind(b), side))}</div>)}
       </div>
     </div>
   );
