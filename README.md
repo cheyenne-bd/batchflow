@@ -50,7 +50,7 @@ It takes two minutes, without signing up. You get your own copy of the bakery.
 1. Open the [demo](https://batchflow-bakeryvenao.vercel.app) and send or say: `The beach restaurant needs 40 sourdough and 40 croissants by 7:00`.
 2. Select **Update plan**. The plan changes only when you ask.
 3. Send `Oven 2 is broken`. BatchFlow says how many tasks this affects. Update the plan again.
-4. Open **Insights**, approve the croissant suggestion, and update the plan. Proofing is now longer.
+4. Open **Insights** and approve the croissant suggestion. It moves to what BatchFlow has learned, and you see what it changes. Update the plan, and proofing is longer.
 
 **Reset demo** restores the sample data.
 
@@ -96,7 +96,7 @@ Built with Next.js, TypeScript, the OpenAI Responses API with Structured Outputs
 
 **Better spending decisions.** BatchFlow tests a change on the past week before anyone pays for it. In the sample week, 9 of 26 orders were at risk. One more mixer, worktable or oven deck would have left 8 or 9. The right proofing time for croissants would have left none.
 
-![The week at a glance: orders at risk on each day, the main cause, and three recommendations with their effect](docs/images/week.png)
+![The Insights screen: orders at risk on each day, three recommendations, and beside them what BatchFlow has learned and what it changed](docs/images/week.png)
 
 **Knowledge that stays.** It is collected during daily work, so nobody has to write a manual. The owner can read it, and the next baker starts from it. This works only if bakers know what is kept and see it as help, not surveillance.
 

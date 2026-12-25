@@ -29,6 +29,15 @@ describe("weekly summary", () => {
     expect(after.atRisk).toBe(9); // the past does not change
     expect(after.recommendations.some((r) => r.knowledgeId)).toBe(false);
   });
+  it("shows what learning changed, without claiming more than it did", () => {
+    const before = all.learning, values = (c: { rows: [string, number][] }) => c.rows.map((r) => r[1]);
+    expect(Object.values(before.from)).toEqual([20]); // oven 2 was first planned at 20 minutes
+    expect(values(before.atRisk)).toEqual([9, 9]); // the oven lesson alone did not save an order
+    expect(values(before.gap!)[1]).toBeLessThan(values(before.gap!)[0]);
+    const after = summarize(decide(seed, seed.knowledge.find((k) => k.status === "proposed")!.id, true).knowledge, seed.runs, week).learning;
+    expect(values(after.atRisk)).toEqual([9, 0]);
+    expect(values(after.gap!)[1]).toBeLessThan(values(before.gap!)[1]);
+  });
   it("claims nothing without reports", () => {
     const quiet = summarize(seed.knowledge, [], week);
     expect(quiet).toMatchObject({ atRisk: 0, cause: null, customers: [], overruns: [] });

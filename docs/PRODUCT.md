@@ -13,7 +13,7 @@ BatchFlow is the product, and leads the branding. The Bakery Factory is the demo
 ## Screens
 
 1. **Production:** A status row (plan up to date or not, customer orders, available ovens, pending changes) above a Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, typed or spoken, `Update plan` button, and a notice when new information may affect the current plan.
-2. **Insights:** the past week for the manager (orders at risk, main cause, steps that ran over, bottlenecks, three recommendations), what the system learned, proposals awaiting approval, reported deviations, and the replay result.
+2. **Insights:** the past week at a glance, then recommendations and proposals to approve, side by side with what BatchFlow has learned and what that changes. An approved proposal moves from one side to the other. Below: the replay result, the week in detail (orders at risk, steps that ran over, bottlenecks) and reported times.
 
 ## Three separate kinds of state
 
@@ -51,6 +51,7 @@ The plan never changes on its own.
 - Bottlenecks: how long all units of a station, or all bakers, were in use at once, according to the plans.
 - Suggestions are approved or rejected where they are recommended, next to their expected effect, any reasons bakers gave, and the original messages. Suggestions that are not among the three recommendations follow directly below.
 - Recommendations: approve a suggested duration, add capacity or hold off, or look into a step that keeps running over. Effects on late orders come from planning the same week again with that one change. This uses the same week's reports, so it explains the past and is not a forecast.
+- What learning changes: the same week planned with the starting knowledge and with what is approved now, and the average gap between planned and reported times for each. If a lesson saved no orders, the screen shows that.
 - No figures for things that nobody records, such as actual delivery times, waste, cost or output per hour.
 - The sample days are recreated from the sample data. A visitor's own finished days are stored, up to seven.
 

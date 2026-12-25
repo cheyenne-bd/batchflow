@@ -24,6 +24,8 @@ export interface Summary {
   overruns: { target: Target; step: Step; days: number; extra: number; planned: number }[];
   /** Orders at risk if the same week were planned with what is approved now. */
   now: number;
+  /** What the approved lessons change, compared with the starting knowledge. The gap is between planned and reported minutes. */
+  learning: { from: Record<string, number>; atRisk: Comparison; gap: Comparison | null };
   recommendations: Recommendation[];
 }
 
@@ -96,7 +98,16 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
   }));
   const now = replanned(knowledge);
   const compare = (name: string, after: number): Comparison => ({ title: `Orders at risk this week, out of ${orders}`, unit: "", rows: [["Without this change", now], [name, after]] });
-  const allowed = (r: { target: Target; step: Step }) => resolveSetup(knowledge, [], to).duration(r.target, r.step);
+  const isLesson = (k: KnowledgeItem) => k.status === "approved" && k.source !== "starting_profile";
+  const first = resolveSetup(starting, [], to), current = resolveSetup(knowledge, [], to);
+  const gap = (s: Setup) => Math.round(reports.reduce((n, r) => n + Math.abs(r.minutes - s.duration(r.target, r.step)), 0) / reports.length);
+  const versus = (title: string, unit: string, before: number, after: number): Comparison => ({ title, unit, rows: [["Starting knowledge", before], ["With what it learned", after]] });
+  const learning: Summary["learning"] = {
+    from: Object.fromEntries(knowledge.flatMap((k) => (isLesson(k) && k.rule.type === "duration" ? [[k.id, first.duration(k.rule.target, k.rule.step)]] : []))),
+    atRisk: versus(`Orders at risk this week, out of ${orders}`, "", knowledge.some(isLesson) ? replanned(starting) : now, now),
+    gap: reports.length ? versus("Gap between planned and reported times", " min", gap(first), gap(current)) : null,
+  };
+  const allowed = (r: { target: Target; step: Step }) => current.duration(r.target, r.step);
 
   const approvals = knowledge.filter((k) => k.status === "proposed" && k.rule.type === "duration")
     .map((k) => ({ k, after: replanned(knowledge.map((x) => (x.id === k.id ? { ...x, status: "approved" as const } : x))) }))
@@ -127,5 +138,5 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
       };
     });
   const recommendations = [...approvals, ...(worth ? [equipment] : []), ...checks, ...(worth ? [] : [equipment])].slice(0, 3);
-  return { from, to, days: week.length, orders, atRisk, perDay: week.map((d, i) => ({ date: d.date, orders: d.orders.length, late: happened[i].length })), cause, customers: [...customers.values()].sort((a, b) => b.days - a.days || b.worst - a.worst), full, overruns: overruns.slice(0, 3), now, recommendations };
+  return { from, to, days: week.length, orders, atRisk, perDay: week.map((d, i) => ({ date: d.date, orders: d.orders.length, late: happened[i].length })), cause, customers: [...customers.values()].sort((a, b) => b.days - a.days || b.worst - a.worst), full, overruns: overruns.slice(0, 3), now, learning, recommendations };
 }

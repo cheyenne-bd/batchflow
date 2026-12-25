@@ -63,24 +63,51 @@ function List({ title, empty, rows }: { title: string; empty: string; rows: { na
   );
 }
 
-function Week({ s, children }: { s: Summary; children: React.ReactNode }) {
+function Glance({ s }: { s: Summary }) {
   return (
-    <section className="week"><div className="glance"><div><h1>The week at a glance</h1>
-      <p className="dates">{shortDate(s.from)} to {shortDate(s.to)}, estimated from plans and reports</p>
-      <p className="headline">{s.atRisk === 0 ? `None of the ${s.orders} orders was at risk of being late.` : `${s.atRisk} of ${s.orders} orders were at risk of being late.`}</p>
-      {s.cause && <p>Main cause: {label(s.cause.target).toLowerCase()} took longer to {s.cause.step === "preheat" ? "heat up" : s.cause.step}. Without that, {s.cause.without === 0 ? "none" : `only ${s.cause.without}`} would have been.</p>}
-      </div><Days s={s} /></div>
+    <div className="glance"><div><h1>The week at a glance</h1>
+    <p className="dates">{shortDate(s.from)} to {shortDate(s.to)}, estimated from plans and reports</p>
+    <p className="headline">{s.atRisk === 0 ? `None of the ${s.orders} orders was at risk of being late.` : `${s.atRisk} of ${s.orders} orders were at risk of being late.`}</p>
+    {s.cause && <p>Main cause: {label(s.cause.target).toLowerCase()} took longer to {s.cause.step === "preheat" ? "heat up" : s.cause.step}. Without that, {s.cause.without === 0 ? "none" : `only ${s.cause.without}`} would have been.</p>}
+    </div><Days s={s} /></div>
+  );
+}
 
-      {children}
-
+function WeekInDetail({ s }: { s: Summary }) {
+  return (
+    <section><h2>The week in detail</h2>
       <div className="answers">
         <List title="Orders at risk" empty="None this week." rows={s.customers.map((c) => ({ name: c.name, value: c.days, text: `${c.days} of ${s.days} days, up to ${c.worst} min late` }))} />
         <List title="Steps that ran over" empty="None reported this week." rows={s.overruns.map((o) => ({ name: stepOf(o), value: o.extra, text: `+${o.extra} min, ${o.days} of ${s.days} days` }))} />
         <List title="Bottlenecks" empty="None this week." rows={s.full.map((f) => ({ name: f.name, value: f.minutes, text: `Full ${f.minutes} min a day` }))} />
       </div>
       <details className="sources"><summary>How this is worked out</summary>
-        <p>Bakers do not record start, finish or delivery times, so these are estimates. Orders at risk come from playing the reported delays through each day&apos;s plan, assuming that everything else went to plan. Bottlenecks show how long all of something was in use at once, according to the plans. Each recommendation about late orders was tested by planning the same week again. All data is synthetic.</p></details>
+        <p>Bakers do not record start, finish or delivery times, so these are estimates. Orders at risk come from playing the reported delays through each day&apos;s plan, assuming that everything else went to plan. Bottlenecks show how long all of something was in use at once, according to the plans. Each recommendation about late orders was tested by planning the same week again, and so was the effect of what BatchFlow has learned. This explains the past and is not a forecast. All data is synthetic.</p></details>
     </section>
+  );
+}
+
+/** What the bakery has taught BatchFlow, and what that changed. */
+function Learned({ state, summary, notInPlan }: { state: State; summary: Summary; notInPlan: Set<string> }) {
+  const learned = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile");
+  const starting = state.knowledge.filter((k) => k.status === "approved" && k.source === "starting_profile");
+  const lasting = state.notes.filter((n) => n.lasting);
+  const { from, gap, atRisk } = summary.learning;
+  return (
+    <aside className="learned" aria-labelledby="learned"><h2 id="learned">What BatchFlow has learned</h2>
+      {learned.length === 0 && <p className="empty">Nothing yet. Approve a suggestion and it appears here.</p>}
+      <ul className="facts">{[...learned].reverse().sort((a, b) => Number(notInPlan.has(b.id)) - Number(notInPlan.has(a.id))).map((k) => (
+        <li key={k.id}>
+          {k.rule.type === "duration" && k.weekday === null
+            ? <><strong>{stepOf(k.rule)}</strong><b className="change"><s aria-label={`from ${from[k.id]}`}>{from[k.id]}</s> <span aria-hidden="true">→</span> {k.rule.minutes} min</b></>
+            : <strong>{describeRule(k.rule, k.weekday)}</strong>}
+          <span>{k.evidence[0]}{notInPlan.has(k.id) && <>. <em>Not in the plan yet</em></>}</span><Messages sources={k.sources} />
+        </li>
+      ))}</ul>
+      {learned.length > 0 && <div className="impact"><h3>What it changes</h3>{gap && <Pair {...gap} />}<Pair {...atRisk} /></div>}
+      {lasting.length > 0 && <><h3>Notes that the planner cannot enforce</h3><ul>{lasting.map((n) => <li key={n.id}>{n.text}</li>)}</ul></>}
+      <details className="sources"><summary>Starting knowledge ({starting.length})</summary><ul>{starting.map((k) => <li key={k.id}>{describeRule(k.rule, k.weekday)}</li>)}</ul></details>
+    </aside>
   );
 }
 
@@ -104,14 +131,12 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
   const pending = state.knowledge.filter((k) => k.status === "proposed");
   const advised = new Set(summary.recommendations.map((r) => r.knowledgeId));
   const others = pending.filter((k) => !advised.has(k.id));
-  const learned = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile");
-  const starting = state.knowledge.filter((k) => k.status === "approved" && k.source === "starting_profile");
-  const notInPlan = learned.map((k) => describeRule(k.rule, k.weekday)).filter((t) => state.changes.includes(t));
-  const lasting = state.notes.filter((n) => n.lasting);
+  const waiting = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile" && state.changes.includes(describeRule(k.rule, k.weekday)));
+  const notInPlan = waiting.map((k) => describeRule(k.rule, k.weekday));
   return (
     <div className="insights">
-      <Week s={summary}>
-        <h2>Recommendations</h2>
+      <section className="week"><Glance s={summary} />
+        <div className="loop"><div><h2>Recommendations</h2>
         {error && <p className="alert" role="alert">{error}</p>}
         <div className="decided" role="status" ref={status} tabIndex={-1}>
           {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet. <Link href="/">Go to Production to update the plan</Link></>}</p>}
@@ -127,14 +152,22 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
         })}</div>
         {others.length > 0 && <><h2>Also waiting for your approval</h2>
           <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
-      </Week>
-
-      <section><h2>Learned so far</h2>
-        {learned.length === 0 && <p className="empty">Nothing has been approved yet.</p>}
-        <ul className="facts">{learned.map((k) => <li key={k.id}><strong>{describeRule(k.rule, k.weekday)}</strong><span>{k.evidence[0]}</span><Messages sources={k.sources} /></li>)}</ul>
-        {lasting.length > 0 && <><h3>Notes that the planner cannot enforce</h3><ul>{lasting.map((n) => <li key={n.id}>{n.text}</li>)}</ul></>}
-        <details className="tasks"><summary>Starting knowledge ({starting.length})</summary><ul>{starting.map((k) => <li key={k.id}>{describeRule(k.rule, k.weekday)}</li>)}</ul></details>
+        </div><Learned state={state} summary={summary} notInPlan={new Set(waiting.map((k) => k.id))} /></div>
       </section>
+
+      <section className="proof"><h2>Does learning improve the plan?</h2>
+        <p>A replay on synthetic data. BatchFlow learned from the baker messages of days 1–10, then planned days 11–14 with and without that knowledge. The simulated bakery has two slow steps that BatchFlow was never told about.</p>
+        <div className="pairs">
+          <Pair title={`Late orders, out of ${replay.totalOrders}`} rows={[["Starting knowledge", replay.before.lateOrders], ["After learning", replay.after.lateOrders]]} unit="" />
+          <Pair title="Average error on the two slow steps" rows={[["Starting knowledge", replay.before.durationError], ["After learning", replay.after.durationError]]} unit=" min" />
+          <Pair title="Average error in finish time, all batches" rows={[["Starting knowledge", replay.before.finishError], ["After learning", replay.after.finishError]]} unit=" min" />
+        </div>
+        <p>It learned: {replay.learned.join("; ")}. {replay.extraction === "labels"
+          ? "This run used the generator's own labels for the messages, so it tests learning and planning, not how well the language model reads."
+          : "The language model read the original messages."}</p>
+      </section>
+
+      <WeekInDetail s={summary} />
 
       <section><h2>Reported times compared with the plan</h2>
         <p>Only days when a baker reported a difference. On other days the work is assumed to have gone to plan, but was not measured. The dark line marks the planned time.</p>
@@ -148,18 +181,6 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
               ))}</div>
           );
         })}</div>
-      </section>
-
-      <section className="proof"><h2>Does learning improve the plan?</h2>
-        <p>A replay on synthetic data. BatchFlow learned from the baker messages of days 1–10, then planned days 11–14 with and without that knowledge. The simulated bakery has two slow steps that BatchFlow was never told about.</p>
-        <div className="pairs">
-          <Pair title={`Late orders, out of ${replay.totalOrders}`} rows={[["Starting knowledge", replay.before.lateOrders], ["After learning", replay.after.lateOrders]]} unit="" />
-          <Pair title="Average error on the two slow steps" rows={[["Starting knowledge", replay.before.durationError], ["After learning", replay.after.durationError]]} unit=" min" />
-          <Pair title="Average error in finish time, all batches" rows={[["Starting knowledge", replay.before.finishError], ["After learning", replay.after.finishError]]} unit=" min" />
-        </div>
-        <p>It learned: {replay.learned.join("; ")}. {replay.extraction === "labels"
-          ? "This run used the generator's own labels for the messages, so it tests learning and planning, not how well the language model reads."
-          : "The language model read the original messages."}</p>
       </section>
     </div>
   );
