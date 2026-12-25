@@ -310,7 +310,7 @@ export function applyExtraction(input: State, x: Extraction, text = "", now = ne
     [...events.filter((e) => ruleKey(e.rule) !== ruleKey(rule)), { id: newId("e"), rule, text: describeRule(rule), source: source(about), ...(ongoing && { ongoing }) }];
   for (const { rule, date: named } of x.dayRules) {
     if (!isUsableRule(rule)) { note(describeRule(rule), false); continue; }
-    if (date && date > s.productionDate) { saved.push(`Not saved: ${later}`); continue; }
+    if (named && named > s.productionDate) { saved.push(`Not saved: ${later}`); continue; }
     if (s.events.length + (s.running?.events.length ?? 0) >= LIMITS.events) { saved.push("Not saved: the demo already holds the maximum number of updates"); continue; }
     const open = isEquipment(rule) && (rule.type !== "availability" || rule.unavailableTo >= 1440);
     // An earlier day cannot change any more. Equipment that broke then is still broken now.
