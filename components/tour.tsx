@@ -75,7 +75,7 @@ function guide(t: Tour, s: State, screen: Screen, working: boolean, summary?: Su
       return { heading: "Now the bakery knows this", targets: [], button: { label: "See the results", to: screen === "insights" ? "evidence" : "/insights#results" },
         text: <>{now && t.before ? <>Croissant proofing in the next plan: <s>{t.before}</s> <strong>{now} minutes</strong>. </> : null}{late > (t.problems ?? 0)
           ? `The plan is more realistic, so it shows ${delays(late)} instead of ${t.problems}. The old plan would have hidden this until the morning.`
-          : summary?.now === 0 && `With this lesson, none of the past week's ${summary.orders} orders would have been at risk, without buying equipment.`}</> };
+          : summary?.now === 0 && `With it, none of last week's ${summary.orders} orders would have been at risk.${summary.purchase ? ` Buying equipment instead would have left at least ${summary.purchase.after}.` : ""}`}</> };
     }
     case "evidence": return screen === "production"
       ? { heading: "Does learning improve the plan?", targets: [], text: "The last step compares plans made with and without learning.", button: { label: "See the results", to: "/insights#results" } }

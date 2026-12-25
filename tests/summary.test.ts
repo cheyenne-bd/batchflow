@@ -29,6 +29,19 @@ describe("weekly summary", () => {
     expect(after.atRisk).toBe(9); // the past does not change
     expect(after.recommendations.some((r) => r.knowledgeId)).toBe(false);
   });
+  it("shows whether late orders are a reason to buy equipment, before and after the lesson", () => {
+    const card = (s: typeof all) => s.recommendations.find((r) => /equipment/.test(r.title))!;
+    expect(all.recommendations[1]).toBe(card(all));
+    expect(card(all).compare!.rows.map((r) => r[1])).toEqual([9, 8, 0]);
+    expect(card(all).why).toMatch(/leaves 8 of the 9 orders at risk\. The cause is a wrong time/);
+    expect(all.purchase).toBeNull();
+    const after = summarize(decide(seed, seed.knowledge.find((k) => k.status === "proposed")!.id, true).knowledge, seed.runs, week);
+    expect(card(after).compare!.rows.map((r) => r[1])).toEqual([after.purchase!.without, after.purchase!.after, 0]);
+    expect(after.purchase!.after).toBeGreaterThan(0);
+    const rejected = summarize(decide(seed, seed.knowledge.find((k) => k.status === "proposed")!.id, false).knowledge, seed.runs, week);
+    expect(card(rejected).title).toBe("Buying equipment would not fix the late orders");
+    expect(card(rejected).why).not.toMatch(/cause/);
+  });
   it("shows what learning changed, without claiming more than it did", () => {
     const before = all.learning, values = (c: { rows: [string, number][] }) => c.rows.map((r) => r[1]);
     expect(Object.values(before.from)).toEqual([20]); // oven 2 was first planned at 20 minutes

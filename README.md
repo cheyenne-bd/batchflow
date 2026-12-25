@@ -97,7 +97,7 @@ Built with Next.js, TypeScript, the OpenAI Responses API with Structured Outputs
 
 **More from the same people and ovens.** Realistic plans mean fewer late orders and fewer hours lost to clashes over ovens. If there is demand, the time saved can go into more orders.
 
-**Better spending decisions.** BatchFlow tests a change on the past week before anyone pays for it. With what BatchFlow already knew, 9 of 26 orders in the sample week would have been at risk. One more mixer, worktable or oven deck would have left 8 or 9. The right proofing time for croissants would have left none.
+**Better spending decisions.** Late orders look like a lack of ovens, so the natural reaction is to buy one. BatchFlow tests that on the past week before anyone pays. In the sample week, 9 of 26 orders were at risk. With one more mixer, worktable, proofing place or oven deck, 8 or 9 still would have been. With the right proofing time for croissants, none. The problem was a wrong time in the plan, not missing equipment.
 
 ![The Insights screen: orders at risk on each day, three recommendations, and beside them what BatchFlow has learned and what it changed](docs/images/week.png)
 

@@ -15,7 +15,7 @@ function Pair({ title, rows, unit }: Comparison) {
   return (
     <div className="pair"><h3>{title}</h3>
       {rows.map(([name, v], i) => (
-        <div key={name}><span>{name}</span><div className="meter"><i className={i ? "now" : "was"} style={{ width: `${(v / max) * 100}%` }} /></div><strong>{v}{unit}</strong></div>
+        <div key={name}><span>{name}</span><div className="meter"><i className={i === rows.length - 1 ? "now" : "was"} style={{ width: `${(v / max) * 100}%` }} /></div><strong>{v}{unit}</strong></div>
       ))}</div>
   );
 }

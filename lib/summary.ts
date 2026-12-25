@@ -24,6 +24,8 @@ export interface Summary {
   overruns: { target: Target; step: Step; days: number; extra: number; planned: number }[];
   /** Orders at risk if the same week were planned with what is approved now. */
   now: number;
+  /** Set when learning solved delays that new equipment would not have: orders at risk before learning, and then with the best single purchase. */
+  purchase: { without: number; after: number } | null;
   /** What the approved lessons change, compared with the starting knowledge. The gap is between planned and reported minutes. */
   learning: { from: Record<string, number>; atRisk: Comparison; gap: Comparison | null };
   recommendations: Recommendation[];
@@ -117,15 +119,29 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
       why: `${k.rule.type === "duration" ? `The plan allows ${allowed(k.rule)} minutes. ` : ""}${k.evidence[0]}.`,
     }));
 
-  const units = EQUIPMENT.map(([s, name]) => ({ name, after: now ? replanned(knowledge, s) : 0 }));
+  // Late orders look like a lack of ovens or people. Adding equipment to the same week shows whether that is the reason.
+  // Once learning has solved the delays, the question is asked again for the time before it.
+  const basis = now ? knowledge : starting;
+  const without = now || replanned(starting);
+  const units = EQUIPMENT.map(([s, name]) => ({ name, after: without ? replanned(basis, s) : 0 }));
   const best = [...units].sort((a, b) => a.after - b.after)[0];
   const worth = now > 0 && best.after <= now / 2;
-  const saved = now - best.after;
+  const lesson = approvals[0] && approvals[0].compare!.rows[1][1] < best.after ? approvals[0] : undefined;
+  const learned = now === 0 && without > 0;
+  const purchase = learned && best.after > 0 ? { without, after: best.after } : null;
+  const tested = `The same week was planned again with one more mixer, worktable, proofing place or oven deck. Even the best of these leaves ${best.after} of the ${without} orders at risk.`;
   const equipment: Recommendation = worth
     ? { title: `Consider one more ${best.name}`, why: "This is where extra capacity would have helped most.", compare: compare("With one more", best.after) }
-    : { title: "Hold off on new equipment", compare: now ? compare("With the best addition", best.after) : null,
-        why: now ? `One more mixer, worktable, proofing place or oven deck would have saved ${saved === 0 ? "none" : saved === 1 ? "only 1" : `at most ${saved}`} of these orders.`
-          : `With what is approved now, none of this week's ${orders} orders would have been at risk.` };
+    : without === 0 ? { title: "No need for new equipment", why: `None of this week's ${orders} orders would have been at risk with the equipment you have.`, compare: null }
+    : {
+      title: learned && !purchase ? "No need to buy equipment" : "Buying equipment would not fix the late orders",
+      why: learned && !purchase ? "Correct times in the plan solve the late orders without a purchase." : `${tested}${lesson || purchase ? " The cause is a wrong time in the plan, not a lack of ovens." : ""}`,
+      compare: { title: `Orders at risk this week, out of ${orders}`, unit: "", rows: [
+        [learned ? "Before learning" : "With the equipment you have", without],
+        [learned ? "Before learning, one more (best case)" : "With one more (best case)", best.after],
+        ...(lesson ? [["No purchase, with the suggestion above", lesson.compare!.rows[1][1]] as [string, number]] : learned ? [["No purchase, with what it learned", 0] as [string, number]] : []),
+      ] },
+    };
 
   // Steps the plan already allows for still cost time every day.
   const checks = overruns.filter((o) => o.days >= 3 && o.extra >= 10 && knowledge.some((k) => k.status === "approved" && k.rule.type === "duration" && sameStep(k.rule, o)))
@@ -137,6 +153,6 @@ export function summarize(knowledge: KnowledgeItem[], runs: Run[], week: Planned
         compare: { title: o.step === "preheat" ? "Time to heat up" : `Time to ${o.step}`, unit: " min", rows: [["First planned", o.planned], ["Reported, on average", o.planned + o.extra]] },
       };
     });
-  const recommendations = [...approvals, ...(worth ? [equipment] : []), ...checks, ...(worth ? [] : [equipment])].slice(0, 3);
-  return { from, to, days: week.length, orders, atRisk, perDay: week.map((d, i) => ({ date: d.date, orders: d.orders.length, late: happened[i].length })), cause, customers: [...customers.values()].sort((a, b) => b.days - a.days || b.worst - a.worst), full, overruns: overruns.slice(0, 3), now, learning, recommendations };
+  const recommendations = [...approvals.slice(0, 2), equipment, ...checks].slice(0, 3);
+  return { from, to, days: week.length, orders, atRisk, perDay: week.map((d, i) => ({ date: d.date, orders: d.orders.length, late: happened[i].length })), cause, customers: [...customers.values()].sort((a, b) => b.days - a.days || b.worst - a.worst), full, overruns: overruns.slice(0, 3), now, purchase, learning, recommendations };
 }
