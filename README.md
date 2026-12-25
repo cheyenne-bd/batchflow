@@ -29,7 +29,7 @@ The bakery is modelled on a real one in Playa Venao, Panama. **All data is synth
 
 ## Try it in two minutes
 
-1. Open the [demo](https://batchflow-bakeryvenao.vercel.app) and send: `The beach restaurant needs 40 sourdough and 40 croissants by 7:00`. Hebrew and Spanish work too.
+1. Open the [demo](https://batchflow-bakeryvenao.vercel.app) and send: `The beach restaurant needs 40 sourdough and 40 croissants by 7:00`. Hebrew and Spanish work too, and so does **speaking**: select the microphone.
 2. Select **Update plan**. The plan changes only when you ask, so nobody works from a schedule that moves under them.
 3. Send `Oven 2 is broken`. BatchFlow says how many tasks this affects. Update the plan again.
 4. Select any batch to follow it from baker to proofing to oven.
@@ -91,6 +91,7 @@ flowchart LR
   V --> G[Plan by station]
 ```
 
+- **Made for hands covered in flour.** A baker can speak instead of type: one tap to start, one to send. The recording becomes text and then follows the same path as a typed message, so everything it changes is shown and nothing is stored but the words.
 - **The model reads; code decides.** The model never sets a time. A deterministic engine schedules bakers, stations, proofing space and ovens, so the same input always gives the same plan.
 - **One simple rule for time.** Anything sent before work starts at 02:30 goes into that day's plan. After that the plan is fixed, and messages go into the next day's plan. Bakers never have to report what they started or finished.
 - **Every plan is checked twice.** A separate validator tests capacity, skills, order of steps and deliveries before a plan is saved. Tests run both over 100 different days, with and without breakdowns.
@@ -104,7 +105,7 @@ Next.js, TypeScript, OpenAI Responses API with Structured Outputs, Supabase, Vit
 | [`lib/engine.ts`](lib/engine.ts) | Planning engine and validator |
 | [`lib/learning.ts`](lib/learning.ts) | From reports to suggestions |
 | [`lib/summary.ts`](lib/summary.ts) | Weekly summary and recommendations |
-| [`lib/agent.ts`](lib/agent.ts) | Understanding messages |
+| [`lib/agent.ts`](lib/agent.ts), [`lib/voice.ts`](lib/voice.ts) | Understanding messages, and turning speech into text |
 | [`lib/synthetic/`](lib/synthetic) | Simulated bakery and replay |
 | [`components/`](components), [`app/`](app) | Screens and API |
 
@@ -125,7 +126,7 @@ This is not built. It would need separate storage for each bakery, common names 
 - Replanning during the day, for example when an oven breaks at 05:00. The engine can already keep started work in place and replan the rest, and this is tested, but the app does not use it yet: it needs a reliable way to know what has really been done
 - Orders for any day, and processes that start the day before, such as overnight fermentation
 - Learning causes, not only durations: how humidity, temperature or a new flour changes proofing. Reports already keep the original message, its date and the reason given, so this could start from existing data
-- Voice messages and WhatsApp, for bakers with flour on their hands
+- WhatsApp, so that nobody has to open an app
 
 The same loop of planning, reporting and learning could suit other small producers, such as commercial kitchens.
 
@@ -139,10 +140,10 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The plan and insights work without any settings, with data kept in memory. Chat needs the `OPENAI_` settings in `.env.local`.
+The plan and insights work without any settings, with data kept in memory. Chat and voice need the `OPENAI_` settings in `.env.local`.
 
 ```bash
-npm test                   # engine, learning, summary, storage and plan view
+npm test                   # engine, learning, summary, storage, voice limits and plan view
 npm run replay -- --llm    # repeat the experiment above with the real model
 ```
 

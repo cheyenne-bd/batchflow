@@ -4,6 +4,7 @@ import { DAY_START, clock, label } from "@/lib/domain";
 import { plannedDay, type State } from "@/lib/state";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
+import { MicIcon, VoiceBar, useVoice } from "./voice";
 
 interface Message { role: "user" | "assistant"; text: string; saved?: string[]; impact?: string | null; error?: boolean }
 const HELLO: Message = { role: "assistant", text: "A sample plan is ready. Send me orders, problems or anything you learn about the baking." };
@@ -13,7 +14,7 @@ const EXAMPLES = [
   "The croissants needed another 30 minutes of proofing today",
 ];
 
-export function Production({ initial, chatReady }: { initial: State; chatReady: boolean }) {
+export function Production({ initial, chatReady, voiceReady }: { initial: State; chatReady: boolean; voiceReady: boolean }) {
   const [state, setState] = useState(initial);
   const [messages, setMessages] = useState<Message[]>([HELLO]);
   const [text, setText] = useState("");
@@ -48,6 +49,8 @@ export function Production({ initial, chatReady }: { initial: State; chatReady: 
       setText(clean);
     } finally { setBusy(null); }
   }
+  // Spoken messages go through the same steps as typed ones.
+  const voice = useVoice((spoken, then) => { if (then === "send" && !busy) void send(spoken); else setText(spoken); });
   async function update() {
     setBusy("plan"); setError(null);
     try { setState((await post("/api/plan")).state); } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
@@ -94,13 +97,16 @@ export function Production({ initial, chatReady }: { initial: State; chatReady: 
           {busy === "chat" && <div className="msg assistant"><p>Reading your message…</p></div>}
         </div>
         {chatReady ? <>
-          {messages.length < 3 && <div className="examples">{EXAMPLES.map((e) => <button key={e} onClick={() => send(e)} disabled={busy !== null}>{e}</button>)}</div>}
+          {messages.length < 3 && <div className="examples">{EXAMPLES.map((e) => <button key={e} onClick={() => send(e)} disabled={busy !== null || voice.phase !== "idle"}>{e}</button>)}</div>}
           <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
-            <label htmlFor="message">Message</label>
+            {voice.phase !== "idle" ? <VoiceBar voice={voice} /> : <><label htmlFor="message">Message</label>
             <textarea id="message" dir="auto" rows={2} maxLength={1000} value={text} placeholder="An order, a problem, or how it went"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
-            <button className="primary" disabled={busy !== null || !text.trim()}>Send</button>
+            {voiceReady && voice.supported && !text.trim()
+              ? <button type="button" className="round go mic" onClick={voice.start} disabled={busy !== null} aria-label="Record a voice message"><MicIcon /></button>
+              : <button className="primary" disabled={busy !== null || !text.trim()}>Send</button>}</>}
+            {voice.error && <p className="voice-error" role="alert">{voice.error}</p>}
           </form>
         </> : <p className="empty">Chat is not set up on this deployment.</p>}
       </section>

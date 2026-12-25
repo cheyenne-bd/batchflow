@@ -132,10 +132,13 @@ const number = (name: string, fallback: number) => {
   const n = Number(process.env[name]);
   return process.env[name] && Number.isFinite(n) && n >= 0 ? n : fallback;
 };
-export async function reserveUsage(ip: string, cost: number): Promise<{ verdict: Verdict; settle(actual: number): Promise<void> }> {
+/** Vercel sets x-forwarded-for itself, so visitors cannot choose this value. */
+export const visitorIp = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+/** Messages and voice recordings are counted separately, because one spoken message uses both. */
+export async function reserveUsage(ip: string, cost: number, kind: "message" | "voice" = "message"): Promise<{ verdict: Verdict; settle(actual: number): Promise<void> }> {
   const day = new Date().toISOString().slice(0, 10);
   // Addresses are never stored, only a keyed hash that changes daily.
-  const visitor = createHmac("sha256", process.env.SUPABASE_SECRET_KEY ?? "local").update(`${day}:${ip}`).digest("hex").slice(0, 32);
+  const visitor = createHmac("sha256", process.env.SUPABASE_SECRET_KEY ?? "local").update(`${day}:${kind === "voice" ? "voice:" : ""}${ip}`).digest("hex").slice(0, 32);
   const verdict = await store().reserve(day, visitor, number("DAILY_MESSAGES_PER_VISITOR", 20), cost, number("DAILY_BUDGET_USD", 1));
   return { verdict, settle: (actual) => store().settle(day, actual - cost) };
 }

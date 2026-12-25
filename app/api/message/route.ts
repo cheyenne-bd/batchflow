@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Refused, chatReady, processMessage, worstCaseCost } from "@/lib/agent";
 import { applyExtraction, type Outcome } from "@/lib/state";
-import { loadState, mutate, reserveUsage } from "@/lib/store";
+import { loadState, mutate, reserveUsage, visitorIp } from "@/lib/store";
 
 export const maxDuration = 60;
 const body = z.object({
@@ -17,9 +17,7 @@ export async function POST(req: Request) {
   const { text, history } = input.data;
   try {
     const state = await loadState();
-    // Vercel sets x-forwarded-for itself, so visitors cannot choose this value.
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-    const usage = await reserveUsage(ip, worstCaseCost(state, history, text));
+    const usage = await reserveUsage(visitorIp(req), worstCaseCost(state, history, text));
     if (usage.verdict === "visitor_limit") return fail("You have reached today's message limit. You can still view and update the plan.", 429);
     if (usage.verdict === "budget") return fail("Chat has reached its daily budget. You can still view and update the plan.", 429);
 

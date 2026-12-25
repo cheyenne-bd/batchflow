@@ -8,7 +8,7 @@ The bakery is modelled on a real one in Playa Venao, but all data is synthetic.
 
 ## Screens
 
-1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, `Update plan` button, and a notice when new information may affect the current plan.
+1. **Production:** Gantt chart for the next production day with a row for each baker, the proofing area and each oven, plus deliveries; selecting a batch follows it between stations. Also AI chat, typed or spoken, `Update plan` button, and a notice when new information may affect the current plan.
 2. **Insights:** the past week for the manager (orders at risk, main cause, steps that ran over, bottlenecks, three recommendations), what the system learned, proposals awaiting approval, reported deviations, and the replay result.
 
 ## Three separate kinds of state
@@ -77,7 +77,7 @@ Replay uses the fixed dataset, never the live demo state. The README reports the
 
 Next.js and TypeScript, Supabase, OpenAI Responses API with structured outputs, Vitest, Vercel.
 
-One LLM call per message, in `processMessage`. Everything after it is ordinary code: `applyExtraction`, `generateProductionPlan`, `validateProductionPlan`, `updateBakeryKnowledge` and `summarize`.
+One LLM call per message, in `processMessage`, after one speech-to-text call if it was spoken. Everything after it is ordinary code: `applyExtraction`, `generateProductionPlan`, `validateProductionPlan`, `updateBakeryKnowledge` and `summarize`.
 
 ## Public demo
 
@@ -85,6 +85,7 @@ One LLM call per message, in `processMessage`. Everything after it is ordinary c
 - A `Reset demo` button restores the visitor's own copy. When the next production day begins, at 02:30, orders, events and one-day notes start again. Knowledge, reports and lasting notes stay, and the finished day joins the history, assumed to have gone to plan unless a baker reports otherwise.
 - The conversation is kept only in the sender's browser. Their copy stores orders, knowledge and plans, plus the messages that reports, events, notes and knowledge came from. It is deleted with the copy.
 - Messages are screened with OpenAI's moderation endpoint, because anyone can use the demo.
+- Voice messages of up to a minute are turned into text by OpenAI and then handled like typed ones. The baker can send at once or check the text first. The app does not store recordings. They have their own daily limit per IP address, and count towards the same spending cap.
 - Message limit per IP address, because a cookie is easy to clear, plus a total daily spending cap shared by all visitors. When the cap is reached, chat pauses and the rest stays viewable.
 
 ## Out of scope
