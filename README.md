@@ -103,7 +103,7 @@ The goal is to get more from the same people and ovens, and to protect what the 
 | **Fewer wasted hours** | Sees clashes over ovens and people before the shift, not during it | Shows where capacity runs out |
 | **Better spending decisions** | Tests a purchase on the past week before anyone pays for it | Advises against new equipment, because one corrected proofing time helps more |
 | **Room to grow** | Freed oven and staff time can take more orders, if there is demand for them | Not shown |
-| **Less dependence on one person** | Approved knowledge belongs to the bakery | Every fact keeps its source and the baker's words |
+| **Less dependence on one person** | Approved knowledge belongs to the bakery | Everything learned keeps its source and the baker's words |
 
 There is reason to expect room for improvement. In a [study of three production lines in small and medium-sized bakeries](https://pubmed.ncbi.nlm.nih.gov/36604451/), even schedules with the shortest total time left ovens idle for up to 231 minutes more than necessary. That was calculated, not measured in a working bakery, and BatchFlow does not optimise oven idle time today.
 
@@ -120,7 +120,7 @@ The demo covers only what affects the schedule. It does not hold recipes or tech
 - **Customer:** the owner of a small bakery that delivers to hotels, restaurants and shops. The head baker is the main user.
 - **Model to test:** a monthly subscription for each bakery, priced well below the value measured in a trial, with a one-time setup.
 - **Running cost:** about 0.3 US cents for each typed message, measured with the current model. At 30 messages a day, that is under $3 a month, plus hosting.
-- **Break-even:** saving each of three bakers 15 minutes a day gives back about 19 hours in a 26-day month. This is arithmetic to show the scale, not a result.
+- **Scale of the value:** saving each of three bakers 15 minutes a day gives back about 19 hours in a 26-day month. This is arithmetic to show the scale, not a result.
 
 ### How a trial would prove it
 
