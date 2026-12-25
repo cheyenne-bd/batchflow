@@ -1,35 +1,37 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { DAY_START, clock, label } from "@/lib/domain";
-import { ovenStatus, plannedDay, suggestionStatus, type State, type Suggestion } from "@/lib/state";
+import { currentSetup, describeProblem, movedTasks, ovenStatus, plannedDay, runningSetup, suggestionStatus, workingAt, type Day, type Outcome, type State, type Suggestion } from "@/lib/state";
 import { EXAMPLE } from "@/lib/tour";
 import { longDate, post } from "./api";
 import { Gantt, TaskList } from "./gantt";
 import { TourGuide, useTour } from "./tour";
 import { MicIcon, VoiceBar, useVoice } from "./voice";
 
-interface Message { role: "user" | "assistant"; text: string; saved?: string[]; suggestions?: Suggestion[]; impact?: string | null; error?: boolean; day?: string; planVersion?: number }
-/** What a message says about the plan now, which changes once the plan is updated. */
-export function planNote(m: Pick<Message, "impact" | "day" | "planVersion">, s: Pick<State, "productionDate" | "planVersion" | "changes">): string | null {
-  if (!m.impact || m.day !== s.productionDate || m.planVersion === undefined) return null;
-  if (m.planVersion < s.planVersion) return `Plan ${m.planVersion + 1} takes this into account.`;
-  return s.changes.length ? m.impact : null;
-}
-const HELLO: Message = { role: "assistant", text: "A sample plan is ready. Send me orders, problems or anything you learn about the baking." };
+interface Message { role: "user" | "assistant"; text: string; saved?: string[]; suggestions?: Suggestion[]; updates?: Outcome["updates"]; undo?: string; undone?: boolean; error?: boolean }
+const HELLO: Message = { role: "assistant", text: "A sample plan is ready. Send me orders, problems or anything you learn about the baking. The plan updates itself." };
 const EXAMPLES = [
   "The beach restaurant needs 40 sourdough and 40 croissants by 7:00",
   "Oven 2 is broken",
   "The croissants needed another 30 minutes of proofing today",
 ];
 
-export function Production({ initial, chatReady, voiceReady }: { initial: State; chatReady: boolean; voiceReady: boolean }) {
+export function Production({ initial, openedAt, showNext, chatReady, voiceReady }: { initial: State; openedAt: string; showNext: boolean; chatReady: boolean; voiceReady: boolean }) {
   const [state, setState] = useState(initial);
   const [messages, setMessages] = useState<Message[]>([HELLO]);
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState<"plan" | "chat" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"undo" | "chat" | null>(null);
+  const [now, setNow] = useState(() => new Date(openedAt));
+  const at = workingAt(state, now);
+  const [view, setView] = useState<Day>(showNext ? "next" : "running");
+  const [moved, setMoved] = useState<Record<Day, string[]>>({ running: [], next: [] });
+  const board = useRef<HTMLElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
+
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
+  // What moved stands out for a moment.
+  useEffect(() => { const t = setTimeout(() => setMoved({ running: [], next: [] }), 8000); return () => clearTimeout(t); }, [moved.running, moved.next]);
 
   // The conversation stays in this browser tab. The server keeps only messages that something was learned from.
   useEffect(() => {
@@ -41,6 +43,13 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
     log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [messages, busy]);
 
+  /** Shows a new state, and opens the day that changed. Today comes first, because it is urgent. */
+  function show(next: State) {
+    const running = next.running && next.running.date === state.running?.date ? movedTasks(state.running.plan, next.running.plan) : [];
+    const planned = next.productionDate === state.productionDate ? movedTasks(state.plan, next.plan!) : [];
+    setNow(new Date()); setState(next); setMoved({ running, next: planned });
+    if (running.length) setView("running"); else if (planned.length) setView("next");
+  }
   async function send(value: string) {
     const clean = value.trim();
     if (!clean || busy) return;
@@ -50,8 +59,8 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
     setBusy("chat");
     try {
       const a = await post("/api/message", { text: clean, history });
-      setState(a.state);
-      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, suggestions: a.suggestions, impact: a.impact, day: a.state.productionDate, planVersion: a.state.planVersion }]);
+      show(a.state);
+      setMessages((m) => [...m, { role: "assistant", text: a.reply || "Done.", saved: a.saved, suggestions: a.suggestions, updates: a.updates, undo: a.undo }]);
     } catch (e) {
       setMessages((m) => [...m, { role: "assistant", text: (e as Error).message, error: true }]);
       setText(clean);
@@ -59,9 +68,12 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
   }
   // Spoken messages go through the same steps as typed ones.
   const voice = useVoice((spoken, then) => { if (then === "send" && !busy) void send(spoken); else setText(spoken); });
-  async function update() {
-    setBusy("plan"); setError(null);
-    try { setState((await post("/api/plan")).state); } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  async function undo(id: string) {
+    setBusy("undo");
+    try {
+      show((await post("/api/undo", { id })).state);
+      setMessages((m) => m.map((x) => (x.undo === id ? { ...x, undone: true } : x)));
+    } catch (e) { setMessages((m) => [...m, { role: "assistant", text: (e as Error).message, error: true }]); } finally { setBusy(null); }
   }
 
   // The tour writes the message, and the visitor sends it. Text that is already there is left alone.
@@ -69,39 +81,39 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
   const example = tour?.phase === "order" ? EXAMPLE : undefined;
   useEffect(() => { if (example) setText((t) => t || example); }, [example]);
 
-  const plan = state.plan!;
-  const ovens = ovenStatus(state);
-  const pending = state.changes.length;
-  const problemOrders = new Map(state.orders.map((o) => [o.id, o]));
+  const today = view === "running" && at !== null ? state.running! : null;
+  const { plan, orders, setup } = today ? { ...today, setup: runningSetup(today) } : { plan: state.plan!, orders: state.orders, setup: currentSetup(state) };
+  const ovens = ovenStatus(setup, today ? at! : undefined);
+  const late = plan.problems.length;
+  const planned = plannedDay(state.productionDate, now);
+  const open = (day: Day) => { setView(day); board.current?.scrollIntoView({ block: "nearest" }); };
   return <>
-    <TourGuide state={state} screen="production" chat={{ failed: !chatReady || !!messages.at(-1)?.error, empty: !text && busy === null && voice.phase === "idle", useExample: setText }} />
+    <TourGuide state={state} screen="production" working={at !== null} chat={{ failed: !chatReady || !!messages.at(-1)?.error, empty: !text && busy === null && voice.phase === "idle", useExample: setText }} />
     <div className="production">
-      <section className="board" aria-label="Production plan">
+      <section className="board" ref={board} aria-label="Production plan">
         <div className="title">
-          <div><h1 suppressHydrationWarning>{plannedDay(state.productionDate) === "today" ? "Today" : "Tomorrow"}&apos;s production</h1><p>{longDate(state.productionDate)}, plan {state.planVersion}. Open for changes until work starts at {clock(DAY_START)}.</p></div>
-          <button className="primary" data-tour="update" onClick={update} disabled={busy !== null}>{busy === "plan" ? "Updating…" : "Update plan"}</button>
+          <div><h1>{today || planned === "today" ? "Today" : "Tomorrow"}&apos;s production</h1><p>{today
+            ? `${longDate(today.date)}. Work is under way. Faults change this plan at once; orders go into tomorrow.`
+            : `${longDate(state.productionDate)}. Updates itself until work starts at ${clock(DAY_START)}.`}</p></div>
+          {at !== null && <div className="days-switch" role="group" aria-label="Day">
+            {(["running", "next"] as const).map((d) => <button key={d} data-tour={`day-${d}`} aria-pressed={(d === "running") === !!today} onClick={() => setView(d)}>{d === "running" ? "Today" : "Tomorrow"}</button>)}
+          </div>}
         </div>
         <dl className="status" aria-label="Production status">
-          <div className={pending ? "warn" : "ok"}><dt>Plan</dt><dd>{pending ? "Needs update" : "Up to date"}</dd></div>
-          <div><dt>Customer orders</dt><dd>{state.orders.length}</dd></div>
+          <div className={late ? "warn" : "ok"}><dt>Deliveries</dt><dd>{late ? `${late} ${late === 1 ? "problem" : "problems"}` : "On time"}</dd></div>
+          <div><dt>Customer orders</dt><dd>{orders.length}</dd></div>
           <div className={ovens.out.length ? "warn" : undefined}><dt>Available ovens</dt><dd>{ovens.available}/{ovens.total}{ovens.out.length > 0 && <small>{ovens.out.join(", ")}</small>}</dd></div>
-          <div className={pending ? "warn" : undefined}><dt>Pending changes</dt><dd>{pending}</dd></div>
         </dl>
-        {error && <p className="alert" role="alert">{error}</p>}
-        {state.changes.length > 0 && (
-          <div className="changes" role="status"><strong>Not in the plan yet</strong>
-            <ul>{state.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
-        )}
-        {plan.problems.length > 0 && (
+        {today && today.checks.length > 0 && <div className="notice"><strong>Please check this dough</strong><ul>{today.checks.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+        {late > 0 && (
           <div className="alert"><strong>Not everything fits</strong>
-            <ul>{plan.problems.map((p, i) => (
-              <li key={i}>{label(p.product)} for {p.orderIds.map((id) => problemOrders.get(id)?.customer ?? "an earlier order").join(", ")}: {p.kind === "late" ? `${p.minutesLate} min late` : "not scheduled"}. {p.reason}.</li>
-            ))}</ul></div>
+            <ul>{plan.problems.map((p, i) => <li key={i}>{describeProblem(p, orders)}.</li>)}</ul></div>
         )}
-        <Gantt key={state.planVersion} plan={plan} orders={state.orders} />
+        <Gantt key={today ? "running" : "next"} plan={plan} orders={orders} now={today ? at! : undefined} moved={moved[today ? "running" : "next"]} />
+        {today && <p className="assume">Bakers do not record start and finish times, so work before {clock(at!)} is assumed to have gone to plan.</p>}
         <TaskList plan={plan} />
-        <details className="tasks"><summary>Orders ({state.orders.length})</summary>
-          <ul className="orders">{[...state.orders].sort((a, b) => a.due - b.due).map((o) => (
+        <details className="tasks"><summary>Orders ({orders.length})</summary>
+          <ul className="orders">{[...orders].sort((a, b) => a.due - b.due).map((o) => (
             <li key={o.id}><strong>{clock(o.due)} {o.customer}</strong><span>{o.lines.map((l) => `${l.quantity} ${label(l.product).toLowerCase()}`).join(", ")}</span></li>
           ))}</ul></details>
       </section>
@@ -109,12 +121,15 @@ export function Production({ initial, chatReady, voiceReady }: { initial: State;
       <section className="chat" aria-label="Chat">
         <h2>Tell BatchFlow</h2>
         <div className="log" ref={log} aria-live="polite">
-          {messages.map((m, i) => { const note = planNote(m, state), lines = [...(m.saved ?? []), ...(m.suggestions ?? []).map((x) => suggestionStatus(x, state))]; return (
+          {messages.map((m, i) => { const lines = m.undone ? [] : [...(m.saved ?? []), ...(m.suggestions ?? []).map((x) => suggestionStatus(x, state))]; return (
             <div key={i} className={`msg ${m.role}${m.error ? " error" : ""}`} dir="auto">
               <p>{m.text}</p>
               {lines.length > 0 && <ul dir="ltr">{lines.map((s, j) => <li key={j}>{s}</li>)}</ul>}
-              {note && <p dir="ltr"><strong>{note}</strong></p>}
-              {note && pending > 0 && i === messages.length - 1 && <button className="primary" data-tour="update-chat" onClick={update} disabled={busy !== null}>{busy === "plan" ? "Updating…" : "Update plan"}</button>}
+              {m.undone ? <p dir="ltr"><strong>Undone.</strong></p> : m.updates?.map((u) => <p key={u.day} dir="ltr"><strong>{u.title}</strong> {u.text}</p>)}
+              {!m.undone && i === messages.length - 1 && (!!m.updates?.length || !!m.undo) && <div className="msg-actions" dir="ltr">
+                {m.updates?.map((u) => <button key={u.day} onClick={() => open(u.day)}>{m.updates!.length > 1 ? (u.day === "running" ? "See today" : "See tomorrow") : "See the plan"}</button>)}
+                {m.undo && m.undo === state.undo?.id && <button onClick={() => undo(m.undo!)} disabled={busy !== null}>{busy === "undo" ? "Undoing…" : "Undo"}</button>}
+              </div>}
             </div>
           ); })}
           {busy === "chat" && <div className="msg assistant"><p>Reading your message…</p></div>}

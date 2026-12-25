@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { blocks, lanes, place } from "@/components/gantt";
-import { planNote } from "@/components/production";
-import { createSeedState, ovenStatus, replan } from "@/lib/state";
+import { resolveSetup } from "@/lib/engine";
+import { createSeedState, currentSetup, movedTasks, ovenStatus } from "@/lib/state";
 
 it("shows every task once and never overlaps two on one line", () => {
   const { plan } = createSeedState("2026-01-20");
@@ -19,22 +19,18 @@ it("gives every name its own straight line and free space", () => {
   for (const lane of lanes(items)) lane.slice(1).forEach((x, i) => expect(x.start).toBeGreaterThanOrEqual(lane[i].end));
 });
 
-it("stops asking for an update once the plan has the change", () => {
-  const seed = createSeedState("2026-01-20");
-  const s = { ...seed, changes: ["Oven 2 is out"] };
-  const message = { impact: "Select Update plan", day: s.productionDate, planVersion: s.planVersion };
-  expect(planNote(message, s)).toBe("Select Update plan");
-  expect(planNote(message, replan(s))).toBe("Plan 2 takes this into account.");
-  expect(planNote(message, replan(replan(s)))).toBe("Plan 2 takes this into account.");
-  expect(planNote(message, createSeedState("2026-01-21"))).toBeNull();
-  expect(planNote({ impact: "Select Update plan" }, s)).toBeNull(); // saved by an older version of the page
-});
-
-it("counts available ovens from what is known now", () => {
+it("counts available ovens for the rest of a day", () => {
   const s = createSeedState("2026-01-20");
-  const source = { text: "", receivedAt: "", about: s.productionDate, reason: null };
-  const out = (unavailableFrom: number, unavailableTo: number) => ovenStatus({ ...s, events: [{ id: "e1", text: "", source, rule: { type: "availability", resource: "oven_2", unavailableFrom, unavailableTo } }] });
-  expect(ovenStatus(s)).toEqual({ available: 2, total: 2, out: [] });
+  const out = (unavailableFrom: number, unavailableTo: number, from?: number) => ovenStatus(resolveSetup(s.knowledge, [{ rule: { type: "availability", resource: "oven_2", unavailableFrom, unavailableTo } }], s.productionDate), from);
+  expect(ovenStatus(currentSetup(s))).toEqual({ available: 2, total: 2, out: [] });
   expect(out(0, 1440)).toEqual({ available: 1, total: 2, out: ["Oven 2 out"] });
   expect(out(300, 360).out).toEqual(["Oven 2 out from 05:00 until 06:00"]);
+  expect(out(300, 1440, 330).out).toEqual(["Oven 2 out"]);
+  expect(out(300, 360, 400).out).toEqual([]);
+});
+it("marks only what moved", () => {
+  const { plan } = createSeedState("2026-01-20");
+  expect(movedTasks(plan, plan!)).toEqual([]);
+  const [first, ...rest] = plan!.tasks;
+  expect(movedTasks(plan, { ...plan!, tasks: [{ ...first, start: first.start - 5 }, ...rest] })).toEqual([first.id]);
 });

@@ -50,8 +50,9 @@ it("keeps what was learned when a new production day starts, with new orders", a
     expect(next.knowledge.find((k) => k.id === suggestion.id)!.status).toBe("approved");
     const minutes = (suggestion.rule as { minutes: number }).minutes;
     expect(next.plan!.tasks.filter((t) => t.product === "croissants" && t.step === "proof").every((t) => t.end - t.start === minutes)).toBe(true);
-    expect(recentDays(next).at(-1)!.date).toBe("2026-03-03"); // the finished day is now history
-    expect(next.runs.filter((r) => r.date === "2026-03-03").every((r) => !r.reported)).toBe(true);
+    expect(next.running!.date).toBe("2026-03-03"); // now being worked on
+    expect(recentDays(next).at(-1)!.date).toBe("2026-03-02");
+    expect(next.runs.filter((r) => r.date === "2026-03-02").every((r) => !r.reported)).toBe(true);
 
     // Ten more days of use, then a gap.
     for (let d = 4; d < 14; d++) { vi.setSystemTime(new Date(`2026-03-${String(d).padStart(2, "0")}T15:00:00-05:00`)); await update(); }

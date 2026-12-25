@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { describeRule } from "@/lib/domain";
-import { ovenStatus, type State } from "@/lib/state";
+import { currentSetup, ovenStatus, type State } from "@/lib/state";
 import type { Summary } from "@/lib/summary";
 import replay from "@/lib/synthetic/replay-result.json";
 import { EXAMPLE, STEPS, advance, batchesOf, isModified, lesson, parseTour, plannedMinutes, stepNumber, type Phase, type Screen, type Tour } from "@/lib/tour";
@@ -46,7 +46,7 @@ interface Guide {
 }
 export interface ChatHelp { failed: boolean; empty: boolean; useExample: (text: string) => void }
 
-function guide(t: Tour, s: State, screen: Screen, summary?: Summary): Guide {
+function guide(t: Tour, s: State, screen: Screen, working: boolean, summary?: Summary): Guide {
   const learned = lesson(s, "approved"), open = lesson(s, "proposed");
   const late = s.plan?.problems.length ?? 0;
   const delays = (n: number) => `${n} ${n === 1 ? "delay" : "delays"}`;
@@ -54,12 +54,14 @@ function guide(t: Tour, s: State, screen: Screen, summary?: Summary): Guide {
     return { heading: "The tour continues in Production", text: "Your progress is saved.", action: "Open Production.", targets: ["nav-production"] };
   switch (t.phase) {
     case "order": return { heading: "Tell BatchFlow what is going on", targets: ["send", "message"],
-      text: "A restaurant has just ordered, and an oven has broken down. There is no form to fill in.", action: "Send the message." };
-    case "orderPlan": return { heading: "It understood", targets: ["update-chat"], text: "An order and a problem, from one message. The plan changes only when you say so.", action: "Select Update plan." };
+      text: "A restaurant has just ordered, and an oven has broken down. There is no form to fill in, and the plan updates itself.", action: "Send the message." };
     case "orderDone": {
-      const out = ovenStatus(s).out.length > 0;
-      return { heading: "One message became a new plan", targets: batchesOf(s.plan, t.orderId).map((id) => `batch-${id}`), button: { label: "Next", to: "/insights" },
-        text: <>The outlined batches include the new order.{out && " No work goes to the broken oven."} {late ? `Not everything fits, so the plan shows ${delays(late)} and why.` : "Every order is still on time."}</> };
+      const out = ovenStatus(currentSetup(s)).out.length > 0;
+      const today = s.running?.plan.problems.length ?? 0;
+      const fits = late ? `Not everything fits, so the plan shows ${delays(late)} and why.` : "Every order is still on time.";
+      return { heading: "One message updated the plan", targets: [...batchesOf(s.plan, t.orderId).map((id) => `batch-${id}`), ...(working ? ["day-next"] : [])], button: { label: "Next", to: "/insights" },
+        text: working && out ? <>The broken oven changed <strong>today&apos;s</strong> work at once{today ? `, and the plan shows ${delays(today)} and why` : ""}. The order went into <strong>tomorrow</strong>, {late ? `with ${delays(late)}` : "where everything is on time"}.</>
+          : <>The outlined batches include the new order.{out && " No work goes to the broken oven."} {fits}</> };
     }
     case "approve":
       if (screen === "production") return { heading: "Every bakery works differently", targets: [], button: { label: "Open Insights", to: "/insights" },
@@ -67,16 +69,13 @@ function guide(t: Tour, s: State, screen: Screen, summary?: Summary): Guide {
       if (!open) return { heading: "Nothing is waiting for approval here", targets: [], button: { label: "See the results", to: "evidence" },
         text: learned ? `You have already approved this lesson: ${describeRule(learned.rule, learned.weekday).toLowerCase()}. Plans use it from now on.` : "The croissant suggestion is no longer open, so nothing about it changes in the plan. Reset demo brings it back." };
       return { heading: "It noticed a pattern", targets: [`approve-${open.id}`],
-        text: `The plan allows ${t.before ?? "fewer"} minutes to proof croissants, but bakers keep reporting more. BatchFlow suggests ${open.rule.minutes}. Only a person can decide.`, action: "Select Approve." };
-    case "learnPlan": return screen === "insights"
-      ? { heading: "Now the bakery knows this", targets: ["update-insights"], action: "Update the plan.",
-        text: summary?.now === 0 ? `With this lesson, none of the past week's ${summary.orders} orders would have been at risk, without buying new equipment.` : "Every plan from now on will use it." }
-      : { heading: "Now the bakery knows this", targets: ["update"], text: "The plan on the screen was made before the lesson.", action: "Select Update plan." };
-    case "learnDone": {
+        text: `The plan allows ${t.before ?? "fewer"} minutes to proof croissants, but bakers keep reporting more. BatchFlow suggests ${open.rule.minutes}. What lasts needs a person to approve it.`, action: "Select Approve." };
+    case "learned": {
       const now = learned && plannedMinutes(s.plan, learned.rule);
-      return { heading: "A conversation changed how the bakery plans", targets: ["croissants-proof"], button: { label: "See the results", to: "/insights#results" },
-        text: <>{now && t.before ? <>Croissant proofing: <s>{t.before}</s> <strong>{now} minutes</strong>, now and in future plans. </> : null}{late > (t.problems ?? 0)
-          && `The plan is more realistic, so it shows ${delays(late)} instead of ${t.problems}. The old plan would have hidden this until the morning.`}</> };
+      return { heading: "Now the bakery knows this", targets: [], button: { label: "See the results", to: screen === "insights" ? "evidence" : "/insights#results" },
+        text: <>{now && t.before ? <>Croissant proofing in the next plan: <s>{t.before}</s> <strong>{now} minutes</strong>. </> : null}{late > (t.problems ?? 0)
+          ? `The plan is more realistic, so it shows ${delays(late)} instead of ${t.problems}. The old plan would have hidden this until the morning.`
+          : summary?.now === 0 && `With this lesson, none of the past week's ${summary.orders} orders would have been at risk, without buying equipment.`}</> };
     }
     case "evidence": return screen === "production"
       ? { heading: "Does learning improve the plan?", targets: [], text: "The last step compares plans made with and without learning.", button: { label: "See the results", to: "/insights#results" } }
@@ -86,7 +85,7 @@ function guide(t: Tour, s: State, screen: Screen, summary?: Summary): Guide {
   }
 }
 
-export function TourGuide({ state, screen, summary, chat }: { state: State; screen: Screen; summary?: Summary; chat?: ChatHelp }) {
+export function TourGuide({ state, screen, working = false, summary, chat }: { state: State; screen: Screen; working?: boolean; summary?: Summary; chat?: ChatHelp }) {
   const tour = useTour();
   const router = useRouter();
   const panel = useRef<HTMLElement>(null);
@@ -94,7 +93,7 @@ export function TourGuide({ state, screen, summary, chat }: { state: State; scre
   useEffect(() => { if (t && t !== tour) setTour(t); }, [t, tour]);
 
   const active = !!t && t.phase !== "welcome" && t.phase !== "finished";
-  const g = active ? guide(t, state, screen, summary) : null;
+  const g = active ? guide(t, state, screen, working, summary) : null;
   const first = g?.targets[0];
   const [away, setAway] = useState(false);
   // The panel stays at the top of the window, so everything that scrolls or sticks leaves room for it.
@@ -131,7 +130,7 @@ export function TourGuide({ state, screen, summary, chat }: { state: State; scre
   const step = stepNumber(t.phase), sending = t.phase === "order" && !!chat;
   const move = (to: Phase | "/insights" | "/insights#results") => {
     if (to === "/insights" || to === "/insights#results") { router.push(to); return; }
-    setTour({ ...t, phase: to }); panel.current?.focus({ preventScroll: true }); };
+    setTour({ ...t, phase: to }); if (to === "evidence" && screen === "insights") find("evidence")?.scrollIntoView(); panel.current?.focus({ preventScroll: true }); };
   return <>
     {first && <style>{`${on(g.targets, "")}{outline:3px solid #c8641b;outline-offset:3px;box-shadow:0 0 0 7px #f3b25a80}${on(g.targets, ".chart ")}{outline-offset:-3px;box-shadow:none;z-index:2}`}</style>}
     <aside className="tour" ref={panel} tabIndex={-1} aria-label="Guided tour">

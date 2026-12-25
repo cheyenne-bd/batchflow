@@ -18,8 +18,8 @@ export async function POST(req: Request) {
   try {
     const state = await loadState();
     const usage = await reserveUsage(visitorIp(req), worstCaseCost(state, history, text));
-    if (usage.verdict === "visitor_limit") return fail("You have reached today's message limit. You can still view and update the plan.", 429);
-    if (usage.verdict === "budget") return fail("Chat has reached its daily budget. You can still view and update the plan.", 429);
+    if (usage.verdict === "visitor_limit") return fail("You have reached today's message limit. You can still view the plan and use Insights.", 429);
+    if (usage.verdict === "budget") return fail("Chat has reached its daily budget. You can still view the plan and use Insights.", 429);
 
     // If the call fails, the reservation stays: the tokens may have been used.
     const { extraction, cost } = await processMessage(state, history, text);
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       const result = applyExtraction(s, extraction, text);
       return { state: result.state, result };
     });
-    return Response.json({ state: next, reply: extraction.reply, saved: result.saved, suggestions: result.suggestions, impact: result.impact });
+    return Response.json({ state: next, reply: extraction.reply, saved: result.saved, suggestions: result.suggestions, updates: result.updates, undo: next.undo?.id !== state.undo?.id ? next.undo?.id : undefined });
   } catch (e) {
     if (e instanceof Refused) return fail(e.message, 422);
     console.error(e);

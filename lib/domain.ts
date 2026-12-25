@@ -67,7 +67,11 @@ export interface KnowledgeItem {
   runsAtDecision?: number;
 }
 
-export interface DayEvent { id: string; rule: Rule; text: string; source?: Source }
+export interface DayEvent {
+  id: string; rule: Rule; text: string; source?: Source;
+  /** A fault that lasts until someone says it is fixed, so it is carried over to the next day. */
+  ongoing?: boolean;
+}
 export interface Note { id: string; text: string; lasting: boolean; source?: Source }
 
 /** One production day of one step. Unreported runs are assumed to match the plan. */
@@ -134,7 +138,7 @@ export function parseClock(s: string): number {
   return Math.min(1440, Number(m[1]) * 60 + Number(m[2]));
 }
 const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
-const STEP_NOUN: Record<Step, string> = { mix: "mixing", shape: "shaping", proof: "proofing", bake: "baking", preheat: "preheating" };
+export const STEP_NOUN: Record<Step, string> = { mix: "mixing", shape: "shaping", proof: "proofing", bake: "baking", preheat: "preheating" };
 export function describeRule(rule: Rule, weekday: number | null = null): string {
   const when = weekday === null ? "" : ` on ${WEEKDAYS[weekday]}`;
   switch (rule.type) {

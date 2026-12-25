@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BAKERS, OVENS, clock, label, type Order, type Plan, type Product, type Step, type Task } from "@/lib/domain";
 
 export const STEP_NAME: Record<Step, string> = { mix: "Mix", shape: "Shape", preheat: "Preheat", proof: "Proof", bake: "Bake" };
@@ -36,9 +36,15 @@ export function place(b: Block, text: string, to: number) {
   return b.end + width <= to ? { b, side: "after", start: b.start, end: b.end + width } : { b, side: "before", start: b.start - width, end: b.end };
 }
 
-export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
+export function Gantt({ plan, orders, now, moved = [] }: { plan: Plan; orders: Order[]; now?: number; moved?: string[] }) {
   const [selected, setSelected] = useState<string | null>(null);
-  if (!plan.tasks.length) return <p className="empty">Nothing is scheduled. Send an order, then select Update plan.</p>;
+  // On a narrow screen, today opens around the current time.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current, line = box?.querySelector<HTMLElement>(".now");
+    if (box && line) box.scrollLeft = line.offsetLeft - box.clientWidth / 2;
+  }, []);
+  if (!plan.tasks.length) return <p className="empty">Nothing is scheduled. Send an order, then it appears here.</p>;
 
   const batches = new Map(plan.batches.map((b) => [b.id, b]));
   const active = selected && batches.has(selected) ? selected : null;
@@ -65,11 +71,11 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
   const block = (b: Block, kind: string, side: string) => {
     const batch = b.batchId ? batches.get(b.batchId) : undefined;
     const steps = b.tasks.map((t) => `${STEP_NAME[t.step]} ${clock(t.start)}–${clock(t.end)}`).join(", ");
-    const className = ["block", kind, side, late(b.batchId) && "late", active && (b.batchId === active ? "on" : "off")].filter(Boolean).join(" ");
+    const className = ["block", kind, side, late(b.batchId) && "late", b.tasks.some((t) => moved.includes(t.id)) && "moved", active && (b.batchId === active ? "on" : "off")].filter(Boolean).join(" ");
     const style = { left: `${pct(b.start)}%`, width: `calc(${pct(b.end) - pct(b.start)}% - 2px)` };
     if (!batch) return <div key={b.id} className={className} style={style} title={steps}><span>{name(b)}</span></div>;
     return (
-      <button key={b.id} data-tour={`batch-${batch.id}${b.tasks[0].step === "proof" ? ` ${batch.product}-proof` : ""}`} className={className} style={style} aria-pressed={batch.id === active} title={steps}
+      <button key={b.id} data-tour={now !== undefined ? undefined : `batch-${batch.id}${b.tasks[0].step === "proof" ? ` ${batch.product}-proof` : ""}`} className={className} style={style} aria-pressed={batch.id === active} title={steps}
         aria-label={`${batch.quantity} ${label(batch.product).toLowerCase()}, ${steps}${late(batch.id) ? ", late" : ""}`}
         onClick={() => setSelected(batch.id === active ? null : batch.id)}>
         <span>{name(b)}</span>
@@ -95,10 +101,11 @@ export function Gantt({ plan, orders }: { plan: Plan; orders: Order[] }) {
   const chosen = active ? batches.get(active)! : null;
   return (
     <div className="gantt">
-      <div className="scroll" tabIndex={0} role="region" aria-label="Plan by station">
+      <div className="scroll" ref={scroller} tabIndex={0} role="region" aria-label="Plan by station">
         <div className="chart" style={{ minWidth: 84 + ((to - from) / 60) * HOUR_PX }}>
           <div className="row axis" aria-hidden="true"><div className="name" /><div className="track">{hours.map((h) => <span key={h} className={pct(h) > 97 ? "last" : pct(h) < 3 ? "first" : undefined} style={{ left: `${pct(h)}%` }}>{clock(h)}</span>)}</div></div>
           <div className="lines" aria-hidden="true">
+            {now !== undefined && now >= from && now <= to && <i className="now" style={{ left: `${pct(now)}%` }}><b>Now</b></i>}
             {hours.map((h) => <i key={h} style={{ left: `${pct(h)}%` }} />)}
             {[...new Set(deliveries.map((d) => d.due))].map((d) => <i key={`d${d}`} className="due" style={{ left: `${pct(d)}%` }} />)}
           </div>

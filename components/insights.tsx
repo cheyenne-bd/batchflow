@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { describeRule, label, type KnowledgeItem, type Source, type Step, type Target } from "@/lib/domain";
@@ -28,7 +29,7 @@ function Messages({ sources = [], title, open }: { sources?: Source[]; title?: s
 }
 
 /** Everything a baker needs to decide, next to the buttons. Reasons stay visible, because they may mean that a day was unusual. */
-function Decision({ item, busy, onDecide }: { item: KnowledgeItem; busy: boolean; onDecide: (item: KnowledgeItem, approve: boolean) => void }) {
+function Decision({ item, from, busy, onDecide }: { item: KnowledgeItem; from: string; busy: boolean; onDecide: (item: KnowledgeItem, approve: boolean) => void }) {
   const name = describeRule(item.rule, item.weekday);
   const touring = useTour()?.phase === "approve"; // the evidence is part of the story
   const reasons = [...new Set((item.sources ?? []).flatMap((s) => s.reason ?? []))];
@@ -38,6 +39,7 @@ function Decision({ item, busy, onDecide }: { item: KnowledgeItem; busy: boolean
       <button className="primary" data-tour={`approve-${item.id}`} disabled={busy} onClick={() => onDecide(item, true)} aria-label={`Approve: ${name}`}>Approve</button>
       <button disabled={busy} onClick={() => onDecide(item, false)} aria-label={`Reject: ${name}`}>Reject</button>
     </div>
+    <p className="when">If you approve, it is used from {from}&apos;s plan on.</p>
     {item.sources?.length ? <Messages sources={item.sources} open={touring && item.source === "repeated_reports"} title={item.source === "repeated_reports" ? `What bakers reported (${item.sources.length})` : undefined} />
       : item.evidence.length > 1 && <details className="sources"><summary>Evidence</summary><ul>{item.evidence.slice(1).map((e) => <li key={e}>{e}</li>)}</ul></details>}
   </>;
@@ -89,20 +91,22 @@ function WeekInDetail({ s }: { s: Summary }) {
 }
 
 /** What the bakery has taught BatchFlow, and what that changed. */
-function Learned({ state, summary, notInPlan }: { state: State; summary: Summary; notInPlan: Set<string> }) {
+function Learned({ state, summary }: { state: State; summary: Summary }) {
   const learned = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile");
   const starting = state.knowledge.filter((k) => k.status === "approved" && k.source === "starting_profile");
   const lasting = state.notes.filter((n) => n.lasting);
   const { from, gap, atRisk } = summary.learning;
+  // What was approved last comes first.
+  const last = learned.find((k) => state.undo?.before.knowledge.some((b) => b.id === k.id && b.status === "proposed"))?.id;
   return (
     <aside className="learned" aria-labelledby="learned"><h2 id="learned">What BatchFlow has learned</h2>
       {learned.length === 0 && <p className="empty">Nothing yet. Approve a suggestion and it appears here.</p>}
-      <ul className="facts">{[...learned].reverse().sort((a, b) => Number(notInPlan.has(b.id)) - Number(notInPlan.has(a.id))).map((k) => (
+      <ul className="facts">{[...learned].sort((a, b) => Number(b.id === last) - Number(a.id === last)).map((k) => (
         <li key={k.id}>
           {k.rule.type === "duration" && k.weekday === null
             ? <><strong>{stepOf(k.rule)}</strong><b className="change"><s aria-label={`from ${from[k.id]}`}>{from[k.id]}</s> <span aria-hidden="true">→</span> {k.rule.minutes} min</b></>
             : <strong>{describeRule(k.rule, k.weekday)}</strong>}
-          <span>{k.evidence[0]}{notInPlan.has(k.id) && <>. <em>Not in the plan yet</em></>}</span><Messages sources={k.sources} />
+          <span>{k.evidence[0]}</span><Messages sources={k.sources} />
         </li>
       ))}</ul>
       {learned.length > 0 && <div className="impact"><h3>What it changes</h3>{gap && <Pair {...gap} />}<Pair {...atRisk} /></div>}
@@ -112,33 +116,30 @@ function Learned({ state, summary, notInPlan }: { state: State; summary: Summary
   );
 }
 
-export function Insights({ state, summary }: { state: State; summary: Summary }) {
+export function Insights({ state, from, summary }: { state: State; from: string; summary: Summary }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const busy = saving || refreshing;
   const [error, setError] = useState<string | null>(null);
-  const [decided, setDecided] = useState<string | null>(null);
+  const [decided, setDecided] = useState<{ text: string; approved: boolean; undo?: string } | null>(null);
   const status = useRef<HTMLDivElement>(null);
   async function decide(item: KnowledgeItem, approve: boolean) {
     setSaving(true); setError(null);
     try {
-      await post("/api/knowledge", { id: item.id, approve });
-      setDecided(`${approve ? "Approved" : "Rejected"}: ${describeRule(item.rule, item.weekday)}.`);
+      const { state: next } = await post("/api/knowledge", { id: item.id, approve });
+      setDecided({ text: `${approve ? "Approved" : "Rejected"}: ${describeRule(item.rule, item.weekday)}.`, approved: approve, undo: next.undo?.id });
       startRefresh(() => router.refresh());
       status.current?.focus(); // the buttons are about to disappear
     } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   }
-  /** Updating takes the visitor to the new plan. */
-  async function update() {
+  async function undo(id: string) {
     setSaving(true); setError(null);
-    try { await post("/api/plan"); router.push("/"); } catch (e) { setError((e as Error).message); setSaving(false); }
+    try { await post("/api/undo", { id }); setDecided(null); startRefresh(() => router.refresh()); } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   }
   const pending = state.knowledge.filter((k) => k.status === "proposed");
   const advised = new Set(summary.recommendations.map((r) => r.knowledgeId));
   const others = pending.filter((k) => !advised.has(k.id));
-  const waiting = state.knowledge.filter((k) => k.status === "approved" && k.source !== "starting_profile" && state.changes.includes(describeRule(k.rule, k.weekday)));
-  const notInPlan = waiting.map((k) => describeRule(k.rule, k.weekday));
   return <>
     <TourGuide state={state} screen="insights" summary={summary} />
     <div className="insights">
@@ -146,21 +147,21 @@ export function Insights({ state, summary }: { state: State; summary: Summary })
         <div className="loop"><div><h2>Recommendations</h2>
         {error && <p className="alert" role="alert">{error}</p>}
         <div className="decided" role="status" ref={status} tabIndex={-1}>
-          {(decided || notInPlan.length > 0) && <p><strong>{decided ?? `Approved: ${notInPlan.join("; ")}.`}</strong>{notInPlan.length > 0 && <> The plan does not use {notInPlan.length === 1 ? "it" : "all of this"} yet.</>}</p>}
-          {notInPlan.length > 0 && <button className="primary" data-tour="update-insights" disabled={busy} onClick={update}>Update plan</button>}
+          {decided && <><p><strong>{decided.text}</strong>{decided.approved && ` It is in ${from}'s plan, and in every plan after it.`}</p>
+            <div className="msg-actions">{decided.approved && <Link href="/?day=next">See the plan</Link>}{decided.undo && decided.undo === state.undo?.id && <button disabled={busy} onClick={() => undo(decided.undo!)}>Undo</button>}</div></>}
         </div>
         <div className="advice">{summary.recommendations.map((r) => {
           const item = pending.find((k) => k.id === r.knowledgeId);
           return (
             <article key={r.title} className={item ? "decide" : undefined}>
-              <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision item={item} busy={busy} onDecide={decide} />}</div>
+              <div><h3>{r.title}</h3><p>{r.why}</p>{item && <Decision item={item} from={from} busy={busy} onDecide={decide} />}</div>
               {r.compare && <Pair {...r.compare} />}
             </article>
           );
         })}</div>
         {others.length > 0 && <><h2>Also waiting for your approval</h2>
-          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} busy={busy} onDecide={decide} /></div></article>)}</div></>}
-        </div><Learned state={state} summary={summary} notInPlan={new Set(waiting.map((k) => k.id))} /></div>
+          <div className="advice">{others.map((k) => <article key={k.id} className="decide"><div><h3>{describeRule(k.rule, k.weekday)}</h3><p>{k.evidence[0]}.</p><Decision item={k} from={from} busy={busy} onDecide={decide} /></div></article>)}</div></>}
+        </div><Learned state={state} summary={summary} /></div>
       </section>
 
       <section className="proof" id="results" data-tour="evidence"><h2>Does learning improve the plan?</h2>

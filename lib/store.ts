@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { createSeedState, planningDate, startDay, type State } from "./state";
+import { createSeedState, planningDate, startDay, upgrade, type State } from "./state";
 import { rememberVisitor, visitorId } from "./visitor";
 
 const MAX_BAKERIES = 1000; // keeps the database small even if someone creates copies on purpose
@@ -93,9 +93,9 @@ function store(): Store {
 function current(row: Row | null): State {
   const date = planningDate();
   if (!row) return createSeedState(date);
-  if (row.state.productionDate === date) return row.state;
   try {
-    return startDay(row.state, date);
+    const state = upgrade(row.state);
+    return state.productionDate === date ? state : startDay(state, date);
   } catch (e) { // never lock a visitor out of the demo
     console.error("Could not start a new day", e);
     return createSeedState(date);

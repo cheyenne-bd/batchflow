@@ -6,7 +6,7 @@ In a simulated test, learning from ten days of baker messages cut late orders **
 
 [**Open the live demo**](https://batchflow-bakeryvenao.vercel.app) | [Product definition](docs/PRODUCT.md)
 
-![The production plan, with one batch of croissants followed from the baker to proofing to the oven](docs/images/production.png)
+![Today's plan at 06:10, just after a message that oven 2 is broken: a line marks the current time, the remaining work moves to oven 1, and the late deliveries are listed with the reason](docs/images/production.png)
 
 ## The problem
 
@@ -49,8 +49,8 @@ Open the [demo](https://batchflow-bakeryvenao.vercel.app) and select **Take the 
 
 You do everything yourself, with the real language model and planner:
 
-1. Turn one message, with an order and a broken oven, into a new plan.
-2. Approve what BatchFlow learned from the bakers, and see the plan change.
+1. Send one message, with an order and a broken oven, and watch the plans update.
+2. Approve what BatchFlow learned from the bakers.
 3. See how the learning was tested.
 
 To explore on your own, type or say what a baker would, such as `The croissants needed another 30 minutes of proofing today`. **Reset demo** restores the sample data.
@@ -63,15 +63,16 @@ flowchart LR
   L --> C[Orders and events for the day]
   L --> P[Suggested knowledge]
   P -->|Baker approves| K[Bakery knowledge]
-  C --> E[Planning engine]
+  C -->|Faults: today, orders: tomorrow| E[Planning engine]
   K --> E
   E --> V[Independent validator]
   V --> G[Plan by station]
 ```
 
 - **The model reads; code decides.** The language model turns messages into data and never sets a time. A deterministic engine schedules bakers, stations and ovens, so the same input always gives the same plan.
+- **Plans update themselves, each kind of news at its own time.** A broken oven changes the rest of today at once and keeps the work that is done. An order goes into tomorrow. A lasting change waits for a person. The last change can be undone.
 - **People approve what is learned.** Three similar reports in ten production days lead to a suggestion. The language model is not retrained. What improves is a readable list of facts, each with the messages behind it.
-- **Every plan is checked twice.** A separate validator tests capacity, skills, order of steps and deliveries. Tests run both over 100 different days, with and without breakdowns.
+- **Every plan is checked twice.** A separate validator tests capacity, skills, order of steps and deliveries. Tests run both over 100 different days, with and without breakdowns, and replan 20 days with something breaking at different hours.
 - **It says what it does not know.** Late orders are shown with the reason, estimates are marked as estimates, and a rule that the planner cannot enforce is saved as a note that says so.
 - **It is safe to leave public.** Visitors have private copies, usage limits and a shared daily spending cap. Messages are moderated and recordings are not stored.
 
@@ -96,7 +97,7 @@ Built with Next.js, TypeScript, the OpenAI Responses API with Structured Outputs
 
 **More from the same people and ovens.** Realistic plans mean fewer late orders and fewer hours lost to clashes over ovens. If there is demand, the time saved can go into more orders.
 
-**Better spending decisions.** BatchFlow tests a change on the past week before anyone pays for it. In the sample week, 9 of 26 orders were at risk. One more mixer, worktable or oven deck would have left 8 or 9. The right proofing time for croissants would have left none.
+**Better spending decisions.** BatchFlow tests a change on the past week before anyone pays for it. With what BatchFlow already knew, 9 of 26 orders in the sample week would have been at risk. One more mixer, worktable or oven deck would have left 8 or 9. The right proofing time for croissants would have left none.
 
 ![The Insights screen: orders at risk on each day, three recommendations, and beside them what BatchFlow has learned and what it changed](docs/images/week.png)
 

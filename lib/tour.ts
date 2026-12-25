@@ -1,17 +1,16 @@
-import { describeRule, type KnowledgeItem, type Plan, type Rule } from "./domain";
-import { validateProductionPlan } from "./engine";
-import { currentSetup, type State } from "./state";
+import { type KnowledgeItem, type Plan, type Rule } from "./domain";
+import { type State } from "./state";
 
 /**
  * The guided tour. It only watches: visitors do everything with the normal controls,
  * and a phase ends when the bakery's own data shows that the action worked.
  */
-export const PHASES = ["welcome", "order", "orderPlan", "orderDone", "approve", "learnPlan", "learnDone", "evidence", "finished"] as const;
+export const PHASES = ["welcome", "order", "orderDone", "approve", "learned", "evidence", "finished"] as const;
 export type Phase = (typeof PHASES)[number];
 export type Screen = "production" | "insights";
 export const STEPS = 3;
-export const stepNumber = (p: Phase) => (p.startsWith("order") ? 1 : p === "approve" || p.startsWith("learn") ? 2 : 3);
-/** One message with an order and a problem, so one update of the plan shows both. */
+export const stepNumber = (p: Phase) => (p.startsWith("order") ? 1 : p === "approve" || p === "learned" ? 2 : 3);
+/** One message with an order and a problem, so the first step shows both. */
 export const EXAMPLE = "The beach restaurant needs 40 sourdough and 40 croissants by 7:00, and oven 2 is broken.";
 
 export interface Tour {
@@ -33,7 +32,7 @@ const isLesson = (k: KnowledgeItem): k is Lesson => k.source === "repeated_repor
 export const lesson = (s: Pick<State, "knowledge">, status: KnowledgeItem["status"]): Lesson | undefined => s.knowledge.filter(isLesson).findLast((k) => k.status === status);
 
 /** The tour works best from the sample data. True when this copy has moved away from it. */
-export const isModified = (s: State) => s.planVersion > 1 || s.changes.length > 0 || s.events.length > 0 || s.notes.length > 0 || !lesson(s, "proposed");
+export const isModified = (s: State) => s.planVersion > 1 || s.events.length > 0 || s.notes.length > 0 || !lesson(s, "proposed");
 
 export const batchesOf = (plan: Plan | null, orderId?: string) => plan?.batches.filter((b) => b.allocations.some((a) => a.orderId === orderId)).map((b) => b.id) ?? [];
 /** Minutes that the plan gives a step, if every batch gets the same. */
@@ -41,8 +40,6 @@ export function plannedMinutes(plan: Plan | null, { target, step }: Lesson["rule
   const all = new Set(plan?.tasks.filter((t) => t.product === target && t.step === step).map((t) => t.end - t.start));
   return all.size === 1 ? [...all][0] : undefined;
 }
-const upToDate = (s: State) => s.changes.length === 0 && !!s.plan && validateProductionPlan(s.plan, s.orders, currentSetup(s)).length === 0;
-
 function next(t: Tour, s: State, screen: Screen): Tour {
   if (t.phase === "welcome" || t.phase === "finished") return t;
   if (t.day !== s.productionDate) {
@@ -53,11 +50,8 @@ function next(t: Tour, s: State, screen: Screen): Tour {
   switch (t.phase) {
     case "order": {
       const order = s.orders.find((o) => !t.known?.includes(o.id));
-      return order ? { ...t, phase: "orderPlan", orderId: order.id } : t;
+      return order && batchesOf(s.plan, order.id).length ? { ...t, phase: "orderDone", orderId: order.id } : t;
     }
-    case "orderPlan":
-      if (!s.orders.some((o) => o.id === t.orderId)) return { ...t, phase: "order" };
-      return batchesOf(s.plan, t.orderId).length && upToDate(s) ? { ...t, phase: "orderDone" } : t;
     case "orderDone": return screen === "insights" ? { ...t, phase: "approve" } : t;
     case "approve": {
       const open = lesson(s, "proposed");
@@ -65,16 +59,9 @@ function next(t: Tour, s: State, screen: Screen): Tour {
         const before = plannedMinutes(s.plan, open.rule), problems = s.plan?.problems.length ?? 0;
         return open.id === t.lessonId && before === t.before && problems === t.problems ? t : { ...t, lessonId: open.id, before, problems };
       }
-      return t.lessonId && lesson(s, "approved")?.id === t.lessonId ? { ...t, phase: "learnPlan" } : t;
+      return t.lessonId && lesson(s, "approved")?.id === t.lessonId ? { ...t, phase: "learned" } : t;
     }
-    case "learnPlan": {
-      const learned = lesson(s, "approved");
-      if (!learned) return { ...t, phase: "approve" };
-      const minutes = plannedMinutes(s.plan, learned.rule);
-      const used = !s.changes.includes(describeRule(learned.rule, learned.weekday)) && (minutes === undefined || minutes === learned.rule.minutes);
-      return used ? { ...t, phase: "learnDone" } : t;
-    }
-    case "learnDone": return screen === "insights" ? { ...t, phase: "evidence" } : t;
+    case "learned": return lesson(s, "approved") ? t : { ...t, phase: "approve" }; // undone
     default: return t;
   }
 }

@@ -213,7 +213,8 @@ export function generateProductionPlan({ date, orders, setup, previous, now = 0 
     (t.end <= now || (isOpen(setup, t.station, now, t.end) && (!t.baker || isOpen(setup, t.baker, now, t.end)))));
   const startedIds = new Set(kept.map((t) => t.batchId));
   const started = (previous?.batches ?? []).filter((b) => startedIds.has(b.id));
-  const hot = new Set(kept.filter((t) => t.step === "preheat").map((t) => t.station as Oven));
+  // An oven that has been out since it was heated has to be heated again.
+  const hot = new Set(kept.filter((t) => t.step === "preheat" && !(setup.blocked[t.station] ?? []).some(([a, b]) => a <= now && b > t.start)).map((t) => t.station as Oven));
 
   const finished = (b: Batch) => kept.some((t) => t.batchId === b.id && t.step === "bake");
   const batches = [...started, ...makeBatches(orders, setup, started)];
@@ -290,12 +291,20 @@ export function generateProductionPlan({ date, orders, setup, previous, now = 0 
   const tasks = best.tasks;
   for (const oven of OVENS) {
     if (hot.has(oven)) continue;
-    const first = Math.min(...tasks.filter((t) => t.station === oven && t.step === "bake").map((t) => t.start));
+    const first = Math.min(...tasks.filter((t) => t.station === oven && t.step === "bake" && !kept.includes(t)).map((t) => t.start));
     if (!Number.isFinite(first)) continue;
-    tasks.push({ id: `${oven}-preheat`, batchId: null, product: null, step: "preheat", station: oven, baker: null, start: first - setup.duration(oven, "preheat"), end: first });
+    const again = kept.filter((t) => t.step === "preheat" && t.station === oven).length;
+    tasks.push({ id: `${oven}-preheat${again ? `-${again + 1}` : ""}`, batchId: null, product: null, step: "preheat", station: oven, baker: null, start: first - setup.duration(oven, "preheat"), end: first });
   }
   tasks.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
-  return { date, batches, tasks, problems: best.problems };
+  // A batch that was already baked, or is in the oven, too late is still late.
+  const fixed = started.filter(finished).flatMap((b): Problem[] => {
+    const late = kept.find((t) => t.batchId === b.id && t.step === "bake")!.end - b.due;
+    const orderIds = [...new Set(b.allocations.map((a) => a.orderId))];
+    const known = previous!.problems.find((p) => p.product === b.product && p.kind === "late" && p.minutesLate === late && p.orderIds.join() === orderIds.join());
+    return late > 0 ? [known ?? { kind: "late", orderIds, product: b.product, minutesLate: late, reason: "Baked after the delivery time" }] : [];
+  });
+  return { date, batches, tasks, problems: [...fixed, ...best.problems] };
 }
 
 /**
