@@ -105,7 +105,7 @@ The goal is to get more from the same people and ovens, and to protect what the 
 | **Room to grow** | Freed oven and staff time can take more orders, if there is demand for them | Not shown |
 | **Less dependence on one person** | Approved knowledge belongs to the bakery | Every fact keeps its source and the baker's words |
 
-There is reason to expect room for improvement. In a [study of three production lines in small and medium-sized bakeries](https://www.nature.com/articles/s41598-022-26866-9), even schedules with the shortest total time left ovens idle for up to 231 minutes more than necessary. That was calculated, not measured in a working bakery, and BatchFlow does not optimise oven idle time today.
+There is reason to expect room for improvement. In a [study of three production lines in small and medium-sized bakeries](https://pubmed.ncbi.nlm.nih.gov/36604451/), even schedules with the shortest total time left ovens idle for up to 231 minutes more than necessary. That was calculated, not measured in a working bakery, and BatchFlow does not optimise oven idle time today.
 
 ### If the head baker leaves tomorrow
 
